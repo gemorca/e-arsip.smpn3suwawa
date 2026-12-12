@@ -29,6 +29,7 @@ const UI = (() => {
     info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
     clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
     calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
     refresh: '<path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>',
     x: '<path d="M18 6L6 18M6 6l12 12"/>'
   };
@@ -126,6 +127,70 @@ const UI = (() => {
     });
   }
 
+  /**
+   * Kompres foto profil otomatis jadi persegi (256x256 maks, center-crop, WebP/JPEG)
+   * dengan target <= 32 KB (batas aman <= 45000 karakter data URL untuk sel Google Sheet).
+   */
+  function compressAvatar(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !/^image\/(jpeg|png|webp|gif|bmp)$/i.test(file.type)) {
+        return reject(new Error('Pilih berkas gambar (JPG, PNG, atau WebP).'));
+      }
+      if (file.size > 20 * 1024 * 1024) {
+        return reject(new Error('Ukuran berkas foto terlalu besar (maks. 20 MB).'));
+      }
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const srcSize = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
+        if (!srcSize) return reject(new Error('Gambar tidak valid.'));
+        const sx = ((img.naturalWidth || img.width) - srcSize) / 2;
+        const sy = ((img.naturalHeight || img.height) - srcSize) / 2;
+
+        const maxChars = 45000;
+        const dims = [256, 192, 160];
+        const qualities = [0.84, 0.72, 0.6, 0.48];
+        let result = '';
+
+        for (const dim of dims) {
+          const target = Math.min(dim, srcSize);
+          const canvas = document.createElement('canvas');
+          canvas.width = target;
+          canvas.height = target;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, target, target);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, sx, sy, srcSize, srcSize, 0, 0, target, target);
+
+          for (const q of qualities) {
+            let dataUrl = canvas.toDataURL('image/webp', q);
+            if (!dataUrl.startsWith('data:image/webp')) {
+              dataUrl = canvas.toDataURL('image/jpeg', q);
+            }
+            result = dataUrl;
+            if (dataUrl.length <= maxChars) {
+              const approxBytes = Math.round((dataUrl.split(',')[1] || '').length * 0.75);
+              return resolve({ dataUrl, bytes: approxBytes, width: target, height: target });
+            }
+          }
+        }
+        if (result && result.length <= 48000) {
+          const approxBytes = Math.round((result.split(',')[1] || '').length * 0.75);
+          return resolve({ dataUrl: result, bytes: approxBytes, width: 160, height: 160 });
+        }
+        reject(new Error('Foto gagal dikompres ke ukuran yang sesuai. Gunakan foto lain.'));
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('Gagal memuat berkas gambar.'));
+      };
+      img.src = url;
+    });
+  }
+
   function base64ToBlob(base64, mime) {
     const bin = atob(base64);
     const bytes = new Uint8Array(bin.length);
@@ -182,5 +247,5 @@ const UI = (() => {
     };
   }
 
-  return { loading, esc, icon, toast, modal, confirmBox, fmtDate, fmtDateTime, fmtSize, fmtMonth, fileToBase64, base64ToBlob, saveBase64, setBusy, debounce, sk };
+  return { loading, esc, icon, toast, modal, confirmBox, fmtDate, fmtDateTime, fmtSize, fmtMonth, fileToBase64, compressAvatar, base64ToBlob, saveBase64, setBusy, debounce, sk };
 })();

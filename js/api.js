@@ -24,10 +24,16 @@ const Api = (() => {
   const clearCache = () => cache.clear();
 
   function invalidate(action) {
+    if (action === 'auth.updateProfile') {
+      for (const k of cache.keys()) {
+        if (k.startsWith('auth.me') || k.startsWith('users.')) cache.delete(k);
+      }
+      return;
+    }
     const [res, act] = action.split('.');
     if (!['create', 'update', 'delete', 'resetPassword'].includes(act)) return;
     for (const k of cache.keys()) {
-      if (k.startsWith(res + '.') || k.startsWith('dashboard.')) cache.delete(k);
+      if (k.startsWith(res + '.') || k.startsWith('dashboard.') || (res === 'users' && k.startsWith('auth.me'))) cache.delete(k);
     }
   }
 
@@ -66,6 +72,7 @@ const Api = (() => {
   async function preload(user, onProgress) {
     const defList = { q: '', page: 1, pageSize: 10, filters: {} };
     const tasks = [
+      ['auth.me', {}, 'Memuat profil pengguna...'],
       ['dashboard.summary', {}, 'Memuat ringkasan dashboard...'],
       ['modul.list', defList, 'Memuat Arsip Modul...'],
       ['modul.options', {}, 'Menyiapkan filter Modul...'],
@@ -89,6 +96,7 @@ const Api = (() => {
   async function login(username, password) {
     const r = await call('auth.login', { username, password }, { auth: false });
     save({ token: r.token, user: r.user, exp: Date.now() + (r.expires_in - 60) * 1000 });
+    cache.set(cKey('auth.me', {}), r.user);
     return r.user;
   }
 

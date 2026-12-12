@@ -15,6 +15,7 @@ var APP = {
   MAX_LOGIN_FAIL: 5,
   LOCK_SECONDS: 15 * 60,
   MAX_FILE_BYTES: 8 * 1024 * 1024, // 8 MB
+  MAX_FOTO_CHARS: 48000,           // batas karakter data URL foto profil di sel Sheet
   PAGE_SIZE_DEFAULT: 10,
   PAGE_SIZE_MAX: 100,
   HASH_ROUNDS: 1000
@@ -140,7 +141,7 @@ var RESOURCES = {
 /** Skema kolom semua sheet (urutan = urutan kolom). */
 function buildSchemas_() {
   var schemas = {
-    Users: ['id', 'username', 'nama', 'nip', 'role', 'aktif', 'password_hash', 'salt', 'created_at', 'last_login'],
+    Users: ['id', 'username', 'nama', 'nip', 'role', 'aktif', 'password_hash', 'salt', 'created_at', 'last_login', 'foto'],
     Log: ['id', 'waktu', 'user_id', 'username', 'aksi', 'target', 'detail']
   };
   Object.keys(RESOURCES).forEach(function (key) {
@@ -224,6 +225,16 @@ var Db = {
   sheet: function (name) {
     var s = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
     if (!s) throw new AppError('SERVER', 'Sheet tidak ditemukan: ' + name);
+    var cols = SCHEMAS[name];
+    if (cols && s.getLastRow() >= 1) {
+      var head = s.getRange(1, 1, 1, Math.max(s.getLastColumn(), cols.length)).getValues()[0];
+      for (var i = 0; i < cols.length; i++) {
+        if (String(head[i] || '') !== cols[i]) {
+          s.getRange(1, i + 1).setValue(cols[i]).setFontWeight('bold').setBackground('#e8f0fe');
+          s.getRange(1, i + 1, s.getMaxRows(), 1).setNumberFormat('@');
+        }
+      }
+    }
     return s;
   },
 
@@ -399,7 +410,7 @@ var Auth = {
   },
 
   publicUser: function (u) {
-    return { id: u.id, username: u.username, nama: u.nama, nip: u.nip, role: u.role, aktif: u.aktif === 'true', last_login: u.last_login, created_at: u.created_at };
+    return { id: u.id, username: u.username, nama: u.nama, nip: u.nip, role: u.role, aktif: u.aktif === 'true', last_login: u.last_login, created_at: u.created_at, foto: u.foto || '' };
   },
 
   login: function (data) {
@@ -423,7 +434,9 @@ var Auth = {
 
     var token = Utilities.getUuid() + Utilities.getUuid().replace(/-/g, '');
     cache.put('sess_' + token, user.id, APP.SESSION_TTL);
-    Db.update('Users', user.id, { last_login: nowIso_() });
+    var loginAt = nowIso_();
+    Db.update('Users', user.id, { last_login: loginAt });
+    user.last_login = loginAt;
     Audit.log(user, 'login', 'Users', '');
     return { token: token, expires_in: APP.SESSION_TTL, user: Auth.publicUser(user) };
   },
@@ -455,6 +468,18 @@ var Auth = {
     if (nip.length > 30) throw new AppError('VALIDATION', 'NIP maksimal 30 karakter.');
     var patch = { nama: nama, nip: nip };
     if (data.username !== undefined) patch.username = Users.checkUsername_(data.username, user.id);
+    if (data.foto !== undefined) {
+      var foto = str_(data.foto);
+      if (foto) {
+        if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(foto)) {
+          throw new AppError('VALIDATION', 'Format foto profil tidak valid.');
+        }
+        if (foto.length > APP.MAX_FOTO_CHARS) {
+          throw new AppError('VALIDATION', 'Ukuran foto profil terlalu besar.');
+        }
+      }
+      patch.foto = foto;
+    }
     var updated = Db.update('Users', user.id, patch);
     Audit.log(user, 'ubah_profil', 'Users', user.id);
     return Auth.publicUser(updated);
@@ -502,7 +527,7 @@ var Users = {
     var salt = Auth.newSalt();
     var user = {
       id: newId_(), username: username, nama: nama, nip: str_(data.nip).substring(0, 30), role: role,
-      aktif: 'true', password_hash: Auth.hash(data.password, salt), salt: salt, created_at: nowIso_(), last_login: ''
+      aktif: 'true', password_hash: Auth.hash(data.password, salt), salt: salt, created_at: nowIso_(), last_login: '', foto: ''
     };
     Db.insert('Users', user);
     Audit.log(admin, 'tambah_user', 'Users', username + ' (' + role + ')');
@@ -898,7 +923,7 @@ function setup() {
   var salt = Auth.newSalt();
   Db.insert('Users', {
     id: newId_(), username: 'admin', nama: 'Administrator', nip: '', role: ROLES.ADMIN, aktif: 'true',
-    password_hash: Auth.hash(password, salt), salt: salt, created_at: nowIso_(), last_login: ''
+    password_hash: Auth.hash(password, salt), salt: salt, created_at: nowIso_(), last_login: '', foto: ''
   });
 
   Logger.log('SETUP SELESAI');

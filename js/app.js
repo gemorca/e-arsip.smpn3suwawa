@@ -54,8 +54,25 @@ function initials(nama) {
   return ((w[0] || '?').charAt(0) + (w[1] ? w[1].charAt(0) : '')).toUpperCase();
 }
 
+function validFotoUrl(foto) {
+  const s = String(foto || '');
+  return /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : '';
+}
+
+function avatarInnerHtml(user) {
+  const url = validFotoUrl(user && user.foto);
+  return url ? `<img src="${UI.esc(url)}" alt="${UI.esc(user.nama || 'Foto profil')}">` : UI.esc(initials(user && user.nama));
+}
+
 function renderUserPill(user) {
-  $('#user-avatar').textContent = initials(user.nama);
+  const av = $('#user-avatar');
+  const url = validFotoUrl(user.foto);
+  av.classList.toggle('has-photo', !!url);
+  if (url) {
+    av.innerHTML = `<img src="${UI.esc(url)}" alt="${UI.esc(user.nama)}">`;
+  } else {
+    av.textContent = initials(user.nama);
+  }
   $('#pill-name').textContent = user.nama;
   $('#pill-sub').textContent = user.nip ? 'NIP: ' + user.nip : (user.role === 'admin' ? 'Administrator' : 'Guru / Pihak Sekolah');
 }
@@ -195,5 +212,8 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('auth:expired', () => { UI.toast('Sesi berakhir. Silakan masuk kembali.', 'error'); showLogin(); });
 
   const s = Api.session();
-  if (s) showApp(s.user); else showLogin();
+  if (s) {
+    showApp(s.user);
+    Api.call('auth.me', {}, { cache: true }).then((u) => { if (currentUser && u && u.id === currentUser.id) applyUser(u); }).catch(() => {});
+  } else showLogin();
 });

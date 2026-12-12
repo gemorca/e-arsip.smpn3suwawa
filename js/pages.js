@@ -1,6 +1,6 @@
 /* pages.js - halaman: Dashboard, Arsip (Modul/Nilai/Surat), Pengguna */
 
-const { esc, icon, toast, modal, confirmBox, fmtDate, fmtDateTime, fmtSize, fmtMonth, fileToBase64, base64ToBlob, saveBase64, setBusy, debounce } = UI;
+const { esc, icon, toast, modal, confirmBox, fmtDate, fmtDateTime, fmtSize, fmtMonth, fileToBase64, compressAvatar, base64ToBlob, saveBase64, setBusy, debounce } = UI;
 
 const KELAS = ['VII', 'VIII', 'IX'];
 const SEMESTER = ['Ganjil', 'Genap'];
@@ -565,10 +565,12 @@ async function renderUsers(view, user) {
 
     const byId = Object.fromEntries(list.map((u) => [u.id, u]));
     wrap.innerHTML = `<div class="table-scroll"><table><thead><tr><th>Nama Pengguna</th><th>Username</th><th>NIP</th><th>Peran</th><th>Status</th><th class="right">Aksi</th></tr></thead><tbody>
-      ${list.map((u) => `<tr>
+      ${list.map((u) => {
+        const hasPhoto = !!validFotoUrl(u.foto);
+        return `<tr>
         <td>
           <div style="display:flex;align-items:center;gap:11px">
-            <span class="avatar" style="width:34px;height:34px;font-size:.8rem">${esc(initials(u.nama))}</span>
+            <span class="avatar ${hasPhoto ? 'has-photo' : ''}" style="width:34px;height:34px;font-size:.8rem">${avatarInnerHtml(u)}</span>
             <strong>${esc(u.nama)}</strong>
           </div>
         </td>
@@ -582,7 +584,8 @@ async function renderUsers(view, user) {
             <button class="icon-btn act" data-reset="${esc(u.id)}" title="Reset password" aria-label="Reset password">${icon('key', 17)}</button>
             ${u.id !== user.id ? `<button class="icon-btn act danger" data-del="${esc(u.id)}" title="Hapus" aria-label="Hapus">${icon('trash', 17)}</button>` : ''}
           </div>
-        </td></tr>`).join('')}</tbody></table></div>`;
+        </td></tr>`;
+      }).join('')}</tbody></table></div>`;
     wrap.querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => form(byId[b.dataset.edit]));
     wrap.querySelectorAll('[data-reset]').forEach((b) => b.onclick = () => resetPw(byId[b.dataset.reset]));
     wrap.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
@@ -685,33 +688,78 @@ function openChangePassword() {
 }
 
 /* ---------- Profil Saya ---------- */
-async function openProfile() {
-  let me;
-  try { me = await Api.call('auth.me'); } catch (e) { toast(e.message, 'error'); return; }
-  const row = (k, v) => `<div class="kv"><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
-  const m = modal({
-    title: 'Profil Saya',
-    body: `<div class="profile-head"><div class="avatar xl">${esc(initials(me.nama))}</div>
-        <div><strong>${esc(me.nama)}</strong><div class="muted">${me.role === 'admin' ? 'Administrator Sekolah' : 'Guru / Pihak Sekolah'}</div></div></div>
+function openProfile() {
+  let me = currentUser || Api.user();
+  if (!me) {
+    Api.call('auth.me', {}, { cache: true }).then((u) => { applyUser(u); openProfile(); }).catch((e) => toast(e.message, 'error'));
+    return;
+  }
+
+  const buildBody = (u) => {
+    const row = (k, v) => `<div class="kv"><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
+    const hasPhoto = !!validFotoUrl(u.foto);
+    return `<div class="profile-head">
+        <div class="avatar xl ${hasPhoto ? 'has-photo' : ''}">${avatarInnerHtml(u)}</div>
+        <div class="profile-meta"><strong>${esc(u.nama)}</strong><div class="muted">${u.role === 'admin' ? 'Administrator Sekolah' : 'Guru / Pihak Sekolah'}</div></div>
+      </div>
       <dl class="kvs">
-        ${row('Nama Lengkap', esc(me.nama))}
-        ${row('Username', esc(me.username))}
-        ${row('NIP', esc(me.nip || '-'))}
-        ${row('Peran Akses', me.role === 'admin' ? 'Admin' : 'Guru / Pihak Sekolah')}
-        ${row('Terakhir Masuk', fmtDateTime(me.last_login))}
-        ${row('Terdaftar Sejak', fmtDateTime(me.created_at))}
+        ${row('Nama Lengkap', esc(u.nama))}
+        ${row('Username', esc(u.username))}
+        ${row('NIP', esc(u.nip || '-'))}
+        ${row('Peran Akses', u.role === 'admin' ? 'Admin' : 'Guru / Pihak Sekolah')}
+        ${row('Terakhir Masuk', fmtDateTime(u.last_login))}
+        ${row('Terdaftar Sejak', fmtDateTime(u.created_at))}
       </dl>
       <div class="form-actions"><button class="btn" data-close2>Tutup</button>
-        <button class="btn primary" data-edit>${icon('edit')} Edit Profil</button></div>`
+        <button class="btn primary" data-edit>${icon('edit')} Edit Profil</button></div>`;
+  };
+
+  let alive = true;
+  const m = modal({
+    title: 'Profil Saya',
+    body: buildBody(me),
+    onClose: () => { alive = false; }
   });
-  m.el.querySelector('[data-close2]').onclick = m.close;
-  m.el.querySelector('[data-edit]').onclick = () => { m.close(); openEditProfile(me); };
+
+  const bindActions = () => {
+    m.el.querySelector('[data-close2]').onclick = m.close;
+    m.el.querySelector('[data-edit]').onclick = () => { m.close(); openEditProfile(me); };
+  };
+  bindActions();
+
+  // Sinkronisasi latar belakang tanpa menahan pembukaan modal (0ms)
+  if (!Api.peek('auth.me')) {
+    Api.call('auth.me', {}, { cache: true }).then((fresh) => {
+      if (!fresh) return;
+      me = fresh;
+      applyUser(fresh);
+      if (alive && document.body.contains(m.el)) {
+        m.el.querySelector('.modal-body').innerHTML = buildBody(fresh);
+        bindActions();
+      }
+    }).catch(() => {});
+  }
 }
 
 function openEditProfile(me) {
+  let fotoVal = validFotoUrl(me.foto);
+  let fotoChanged = false;
+
   const m = modal({
     title: 'Edit Informasi Profil',
     body: `<form id="f" novalidate>
+      <div class="photo-picker">
+        <div class="avatar xl ${fotoVal ? 'has-photo' : ''}" id="av-prev">${avatarInnerHtml(me)}</div>
+        <div class="photo-picker-body">
+          <div class="photo-picker-title">Foto Profil</div>
+          <div class="photo-picker-actions">
+            <label class="btn sm" for="foto-in">${icon('camera', 15)} Pilih Foto</label>
+            <input type="file" id="foto-in" accept="image/jpeg,image/png,image/webp" hidden>
+            <button type="button" class="btn sm ghost-danger" id="foto-del" ${fotoVal ? '' : 'hidden'}>${icon('trash', 14)} Hapus</button>
+          </div>
+          <small class="muted" id="foto-info">JPG, PNG, atau WebP. Dikompres otomatis ke ukuran optimal (256&times;256 px).</small>
+        </div>
+      </div>
       <label class="field"><span>Nama Lengkap <b class="req">*</b></span><input name="nama" value="${esc(me.nama)}" maxlength="100" required></label>
       <label class="field"><span>NIP</span><input name="nip" value="${esc(me.nip)}" maxlength="30"></label>
       <label class="field"><span>Username <b class="req">*</b></span><input name="username" value="${esc(me.username)}" autocomplete="off" required><small class="muted">Peran akses hanya dapat diubah oleh administrator.</small></label>
@@ -720,6 +768,51 @@ function openEditProfile(me) {
         <span><button type="button" class="btn" data-close2>Batal</button> <button class="btn primary" type="submit">Simpan</button></span></div></form>`
   });
   const f = m.el.querySelector('#f'), err = m.el.querySelector('#ferr');
+  const avPrev = m.el.querySelector('#av-prev');
+  const fotoIn = m.el.querySelector('#foto-in');
+  const fotoDel = m.el.querySelector('#foto-del');
+  const fotoInfo = m.el.querySelector('#foto-info');
+
+  const refreshPreview = () => {
+    const currentNama = f.elements.nama.value.trim() || me.nama;
+    avPrev.classList.toggle('has-photo', !!fotoVal);
+    avPrev.innerHTML = fotoVal ? `<img src="${esc(fotoVal)}" alt="${esc(currentNama)}">` : esc(initials(currentNama));
+    fotoDel.hidden = !fotoVal;
+  };
+
+  f.elements.nama.addEventListener('input', () => {
+    if (!fotoVal) refreshPreview();
+  });
+
+  fotoIn.addEventListener('change', async () => {
+    const file = fotoIn.files[0];
+    fotoIn.value = '';
+    if (!file) return;
+    err.hidden = true;
+    const origSize = file.size;
+    fotoInfo.textContent = 'Mengompres foto...';
+    try {
+      const res = await compressAvatar(file);
+      fotoVal = res.dataUrl;
+      fotoChanged = true;
+      refreshPreview();
+      fotoInfo.textContent = origSize > res.bytes
+        ? `Siap disimpan (${fmtSize(origSize)} dikompres menjadi ${fmtSize(res.bytes)} • ${res.width}×${res.height} px)`
+        : `Siap disimpan (${fmtSize(res.bytes)} • ${res.width}×${res.height} px)`;
+    } catch (e) {
+      fotoInfo.textContent = 'JPG, PNG, atau WebP. Dikompres otomatis ke ukuran optimal (256×256 px).';
+      err.textContent = e.message;
+      err.hidden = false;
+    }
+  });
+
+  fotoDel.addEventListener('click', () => {
+    fotoVal = '';
+    fotoChanged = true;
+    refreshPreview();
+    fotoInfo.textContent = 'Foto profil akan dihapus saat disimpan.';
+  });
+
   m.el.querySelector('[data-close2]').onclick = () => { m.close(); openProfile(); };
   m.el.querySelector('[data-pass]').onclick = () => { m.close(); openChangePassword(); };
   f.addEventListener('submit', async (ev) => {
@@ -730,7 +823,9 @@ function openEditProfile(me) {
     if (!username) { err.textContent = 'Username wajib diisi.'; err.hidden = false; return; }
     const btn = f.querySelector('button[type=submit]'); setBusy(btn, true, 'Menyimpan...');
     try {
-      const u = await Api.call('auth.updateProfile', { nama, username, nip: f.elements.nip.value.trim() });
+      const payload = { nama, username, nip: f.elements.nip.value.trim() };
+      if (fotoChanged) payload.foto = fotoVal;
+      const u = await Api.call('auth.updateProfile', payload);
       applyUser(u);
       m.close(); toast('Profil berhasil diperbarui.', 'success'); openProfile();
     } catch (e) { err.textContent = e.message; err.hidden = false; setBusy(btn, false); }
