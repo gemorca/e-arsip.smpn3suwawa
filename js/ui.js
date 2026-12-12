@@ -141,5 +141,21 @@ const UI = (() => {
       <section class="card">${bar(100, 38)}<div style="height:16px"></div>${sk.table(6, 6)}</section>`
   };
 
+  /** Overlay "sedang diproses" untuk aksi yang memakan waktu. Return { setText, close }. */
+  function loading(text) {
+    const ov = document.createElement('div');
+    ov.className = 'overlay busy-ov';
+    ov.setAttribute('role', 'alert');
+    ov.setAttribute('aria-busy', 'true');
+    ov.innerHTML = `<div class="busy-box"><span class="spinner big"></span><p></p><div class="busy-bar"><i></i></div></div>`;
+    ov.querySelector('p').textContent = text || 'Memproses...';
+    document.body.appendChild(ov);
+    document.body.classList.add('no-scroll');
+    return {
+      setText: (t) => { ov.querySelector('p').textContent = t; },
+      close: () => { ov.remove(); if (!document.querySelector('.overlay')) document.body.classList.remove('no-scroll'); }
+    };
+  }
+
   return { loading, esc, icon, toast, modal, confirmBox, fmtDate, fmtDateTime, fmtSize, fmtMonth, fileToBase64, base64ToBlob, saveBase64, setBusy, debounce, sk };
 })();
