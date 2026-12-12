@@ -83,7 +83,9 @@ async function route() {
 }
 
 async function doLogout() {
+  const ld = UI.loading('Keluar...');
   await Api.logout();
+  ld.close();
   location.hash = '';
   showLogin();
 }

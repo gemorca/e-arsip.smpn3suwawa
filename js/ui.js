@@ -118,7 +118,7 @@ const UI = (() => {
 
   function setBusy(btn, busy, text) {
     if (!btn) return;
-    if (busy) { btn.dataset.label = btn.innerHTML; btn.disabled = true; btn.classList.add('is-busy'); btn.innerHTML = '<span class="spinner"></span> ' + esc(text || 'Memproses...'); }
+    if (busy) { btn.dataset.label = btn.innerHTML; btn.disabled = true; btn.classList.add('is-busy'); btn.innerHTML = btn.classList.contains('icon-btn') ? '<span class="spinner"></span>' : '<span class="spinner"></span> ' + esc(text || 'Memproses...'); }
     else { btn.disabled = false; btn.classList.remove('is-busy'); btn.innerHTML = btn.dataset.label || btn.innerHTML; }
   }
 
@@ -141,5 +141,5 @@ const UI = (() => {
       <section class="card">${bar(100, 38)}<div style="height:16px"></div>${sk.table(6, 6)}</section>`
   };
 
-  return { esc, icon, toast, modal, confirmBox, fmtDate, fmtDateTime, fmtSize, fmtMonth, fileToBase64, base64ToBlob, saveBase64, setBusy, debounce, sk };
+  return { loading, esc, icon, toast, modal, confirmBox, fmtDate, fmtDateTime, fmtSize, fmtMonth, fileToBase64, base64ToBlob, saveBase64, setBusy, debounce, sk };
 })();

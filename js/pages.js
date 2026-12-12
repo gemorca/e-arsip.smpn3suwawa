@@ -233,21 +233,25 @@ async function renderResource(view, user, key) {
 
   async function download(btn, item) {
     btn.disabled = true;
-    toast('Menyiapkan file...');
+    const ld = UI.loading('Menyiapkan file untuk diunduh...');
     try {
       const f = await Api.call(key + '.download', { id: item.id });
+      ld.setText('Mengunduh file...');
       saveBase64(f.base64, f.mime, f.file_name);
+      toast('File diunduh.', 'success');
     } catch (e) { toast(e.message, 'error'); }
+    ld.close();
     btn.disabled = false;
   }
 
   async function viewFile(btn, item) {
     btn.disabled = true;
     const office = !/^image\//.test(item.mime) && item.mime !== 'application/pdf';
-    toast(office ? 'Menyiapkan pratinjau (dikonversi ke PDF), mohon tunggu...' : 'Membuka file...');
+    const ld = UI.loading(office ? 'Mengonversi dokumen ke PDF, mohon tunggu beberapa detik...' : 'Membuka file...');
     try {
       // Word/Excel/PowerPoint dikonversi ke PDF oleh server; file asli tetap privat.
       const f = await Api.call(key + (office ? '.preview' : '.download'), { id: item.id });
+      ld.setText('Menampilkan pratinjau...');
       const isImg = /^image\//.test(f.mime);
       const url = URL.createObjectURL(base64ToBlob(f.base64, f.mime));
       const mobile = window.matchMedia('(max-width: 720px)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -263,25 +267,29 @@ async function renderResource(view, user, key) {
       });
       m.el.querySelector('[data-no]').onclick = m.close;
       m.el.querySelector('[data-dl2]').onclick = async (ev) => {
-        if (!office) return saveBase64(f.base64, f.mime, item.file_name);
-        ev.target.disabled = true;
+        if (!office) { saveBase64(f.base64, f.mime, item.file_name); return; }
+        const b = ev.currentTarget;
+        setBusy(b, true, 'Menyiapkan...');
         try {
           const o = await Api.call(key + '.download', { id: item.id });
           saveBase64(o.base64, o.mime, o.file_name);
         } catch (e) { toast(e.message, 'error'); }
-        ev.target.disabled = false;
+        setBusy(b, false);
       };
     } catch (e) { toast(e.message, 'error'); }
+    ld.close();
     btn.disabled = false;
   }
 
   async function remove(item) {
     if (!(await confirmBox('Hapus arsip ini beserta filenya? Tindakan ini tidak dapat dibatalkan.'))) return;
+    const ld = UI.loading('Menghapus arsip dan file...');
     try {
       await Api.call(key + '.delete', { id: item.id });
       toast('Arsip dihapus.', 'success');
       loadFilters(); load();
     } catch (e) { toast(e.message, 'error'); }
+    ld.close();
   }
 
   function openForm(item) {
@@ -329,9 +337,9 @@ async function renderResource(view, user, key) {
       if (file && file.size > MAX_FILE) return showErr('Ukuran file maksimal 8 MB.');
 
       const btn = form.querySelector('button[type=submit]');
-      setBusy(btn, true, file ? 'Mengunggah...' : 'Menyimpan...');
+      setBusy(btn, true, 'Menyiapkan...');
       try {
-        if (file) data.file = { name: file.name, base64: await fileToBase64(file) };
+        if (file) { btn.lastChild.textContent = ' Membaca file...'; data.file = { name: file.name, base64: await fileToBase64(file) }; btn.lastChild.textContent = ' Mengunggah ke server...'; } else { btn.lastChild.textContent = ' Menyimpan...'; }
         if (editing) data.id = item.id;
         await Api.call(key + (editing ? '.update' : '.create'), data);
         m.close();
@@ -374,7 +382,7 @@ async function renderUsers(view, user) {
     wrap.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
       const u = byId[b.dataset.del];
       if (!(await confirmBox(`Hapus pengguna "${u.nama}"? Arsip yang pernah diunggah tetap tersimpan.`))) return;
-      try { await Api.call('users.delete', { id: u.id }); toast('Pengguna dihapus.', 'success'); load(); } catch (e) { toast(e.message, 'error'); }
+      const ld = UI.loading('Menghapus pengguna...'); try { await Api.call('users.delete', { id: u.id }); toast('Pengguna dihapus.', 'success'); load(); } catch (e) { toast(e.message, 'error'); } ld.close();
     });
   }
 
@@ -466,7 +474,9 @@ function openChangePassword() {
 /* ---------- Profil Saya ---------- */
 async function openProfile() {
   let me;
-  try { me = await Api.call('auth.me'); } catch (e) { toast(e.message, 'error'); return; }
+  const ldp = UI.loading('Memuat profil...');
+  try { me = await Api.call('auth.me'); } catch (e) { ldp.close(); toast(e.message, 'error'); return; }
+  ldp.close();
   const row = (k, v) => `<div class="kv"><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
   const m = modal({
     title: 'Profil Saya',
