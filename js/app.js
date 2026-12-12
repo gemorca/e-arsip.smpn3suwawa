@@ -89,6 +89,19 @@ async function doLogout() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Efek riak saat tombol diklik
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('.btn, .icon-btn');
+    if (!b || b.disabled) return;
+    const r = b.getBoundingClientRect();
+    const size = Math.max(r.width, r.height);
+    const s = document.createElement('span');
+    s.className = 'ripple';
+    s.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX - r.left - size / 2}px;top:${e.clientY - r.top - size / 2}px`;
+    b.appendChild(s);
+    setTimeout(() => s.remove(), 600);
+  });
+
   $('#school-name').textContent = APP_CONFIG.SCHOOL;
 
   $('#login-form').addEventListener('submit', async (e) => {

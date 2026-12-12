@@ -118,8 +118,8 @@ const UI = (() => {
 
   function setBusy(btn, busy, text) {
     if (!btn) return;
-    if (busy) { btn.dataset.label = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> ' + esc(text || 'Memproses...'); }
-    else { btn.disabled = false; btn.innerHTML = btn.dataset.label || btn.innerHTML; }
+    if (busy) { btn.dataset.label = btn.innerHTML; btn.disabled = true; btn.classList.add('is-busy'); btn.innerHTML = '<span class="spinner"></span> ' + esc(text || 'Memproses...'); }
+    else { btn.disabled = false; btn.classList.remove('is-busy'); btn.innerHTML = btn.dataset.label || btn.innerHTML; }
   }
 
   const debounce = (fn, ms = 350) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };

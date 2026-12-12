@@ -290,3 +290,27 @@ td.actions { white-space: nowrap; }
 .sk-row > .sk-line { flex: 1; }
 .sk-head { background: #f7f9fc; padding: 12px 14px; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+/* ---------- Animasi tombol ---------- */
+.btn { position: relative; overflow: hidden; transition: background .15s, border-color .15s, box-shadow .2s, transform .12s; }
+.btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(16, 24, 40, .12); }
+.btn:active:not(:disabled) { transform: translateY(0) scale(.97); box-shadow: none; }
+.btn.primary:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(20, 64, 122, .35); }
+.btn.danger:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(201, 58, 58, .35); }
+.btn .ic { transition: transform .2s; }
+.btn:hover:not(:disabled) .ic { transform: scale(1.12); }
+.btn:disabled { transform: none; }
+.btn.is-busy { pointer-events: none; opacity: .85; }
+.icon-btn { transition: background .15s, color .15s, transform .12s; }
+.icon-btn:hover:not(:disabled) { transform: scale(1.12); }
+.icon-btn:active:not(:disabled) { transform: scale(.92); }
+.dd-item, .nav a { transition: background .15s, color .15s, transform .12s; }
+.nav a:hover { transform: translateX(3px); }
+.nav a.active:hover { transform: none; }
+.link-btn { transition: opacity .15s; }
+.link-btn:hover { opacity: .7; }
+.ripple { position: absolute; border-radius: 50%; background: rgba(255, 255, 255, .45); transform: scale(0); animation: ripple .55s ease-out; pointer-events: none; }
+.btn:not(.primary):not(.danger) .ripple, .icon-btn .ripple { background: rgba(20, 64, 122, .18); }
+.icon-btn { position: relative; overflow: hidden; }
+@keyframes ripple { to { transform: scale(3.2); opacity: 0; } }
+@media (hover: none) { .btn:hover:not(:disabled), .icon-btn:hover:not(:disabled), .nav a:hover { transform: none; box-shadow: none; } }
