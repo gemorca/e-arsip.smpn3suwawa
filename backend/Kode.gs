@@ -399,7 +399,7 @@ var Auth = {
   },
 
   publicUser: function (u) {
-    return { id: u.id, username: u.username, nama: u.nama, nip: u.nip, role: u.role, aktif: u.aktif === 'true' };
+    return { id: u.id, username: u.username, nama: u.nama, nip: u.nip, role: u.role, aktif: u.aktif === 'true', last_login: u.last_login, created_at: u.created_at };
   },
 
   login: function (data) {
@@ -446,6 +446,16 @@ var Auth = {
   checkPasswordPolicy: function (pw) {
     if (!pw || pw.length < 8) throw new AppError('VALIDATION', 'Password minimal 8 karakter.');
     if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) throw new AppError('VALIDATION', 'Password harus mengandung huruf dan angka.');
+  },
+
+  updateProfile: function (user, data) {
+    var nama = str_(data.nama);
+    if (!nama || nama.length > 100) throw new AppError('VALIDATION', 'Nama wajib diisi (maks 100 karakter).');
+    var nip = str_(data.nip);
+    if (nip.length > 30) throw new AppError('VALIDATION', 'NIP maksimal 30 karakter.');
+    var updated = Db.update('Users', user.id, { nama: nama, nip: nip });
+    Audit.log(user, 'ubah_profil', 'Users', user.id);
+    return Auth.publicUser(updated);
   },
 
   changePassword: function (user, data) {
@@ -767,7 +777,8 @@ function doPost(e) {
   } catch (err) {
     if (!(err instanceof AppError)) {
       console.error(err && err.stack ? err.stack : err);
-      err = new AppError('SERVER', 'Terjadi kesalahan pada server.');
+      var dbg = PropertiesService.getScriptProperties().getProperty('DEBUG') === '1' ? ' [' + (err && err.message) + ']' : '';
+      err = new AppError('SERVER', 'Terjadi kesalahan pada server.' + dbg);
     }
     return json_({ ok: false, error: { code: err.code, message: err.message } });
   }
@@ -791,6 +802,7 @@ function getRoutes_() {
     'auth.login': { public: true, handler: function (u, d) { return Auth.login(d); } },
     'auth.logout': { handler: function (u, d, req) { return Auth.logout(req.token); } },
     'auth.me': { handler: function (u) { return Auth.publicUser(u); } },
+    'auth.updateProfile': { handler: function (u, d) { return Auth.updateProfile(u, d); } },
     'auth.changePassword': { handler: function (u, d) { return Auth.changePassword(u, d); } },
 
     'dashboard.summary': { handler: function (u) { return Dashboard.summary(u); } },

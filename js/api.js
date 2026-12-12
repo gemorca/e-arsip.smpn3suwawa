@@ -56,5 +56,5 @@ const Api = (() => {
     clear();
   }
 
-  return { call, login, logout, session, clear, user: () => (session() || {}).user };
+  return { call, login, logout, session, clear, user: () => (session() || {}).user, setUser: (u) => { const s = session(); if (s) { s.user = u; save(s); } } };
 })();

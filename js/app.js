@@ -21,6 +21,19 @@ function showLogin() {
   $('#login-user').focus();
 }
 
+function toggleMenu(open) {
+  $('#user-dropdown').hidden = !open;
+  $('#btn-user').setAttribute('aria-expanded', String(open));
+}
+
+/** Dipanggil setelah profil diubah supaya tampilan ikut diperbarui. */
+function applyUser(user) {
+  currentUser = user;
+  Api.setUser(user);
+  $('#user-name').textContent = user.nama;
+  $('#user-avatar').textContent = (user.nama || '?').trim().charAt(0).toUpperCase();
+}
+
 function showApp(user) {
   currentUser = user;
   $('#login').hidden = true;
@@ -86,7 +99,10 @@ document.addEventListener('DOMContentLoaded', () => {
     i.type = i.type === 'password' ? 'text' : 'password';
   });
   $('#btn-logout').addEventListener('click', doLogout);
-  $('#btn-pass').addEventListener('click', openChangePassword);
+  $('#btn-profile').addEventListener('click', () => { toggleMenu(false); openProfile(); });
+  $('#btn-user').addEventListener('click', (e) => { e.stopPropagation(); toggleMenu($('#user-dropdown').hidden); });
+  document.addEventListener('click', (e) => { if (!$('#user-menu').contains(e.target)) toggleMenu(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleMenu(false); });
   $('#btn-menu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
   $('#scrim').addEventListener('click', () => $('#sidebar').classList.remove('open'));
   window.addEventListener('hashchange', route);

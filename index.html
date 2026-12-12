@@ -52,11 +52,13 @@
     <header class="topbar">
       <button id="btn-menu" class="icon-btn menu-btn" aria-label="Menu"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h18M3 6h18M3 18h18"/></svg></button>
       <div class="spacer"></div>
-      <div class="user">
-        <div id="user-avatar" class="avatar">A</div>
-        <div class="user-info"><strong id="user-name"></strong><small id="user-role"></small></div>
-        <button id="btn-pass" class="btn sm ghost" title="Ganti password">Ganti Password</button>
-        <button id="btn-logout" class="btn sm">Keluar</button>
+      <div class="user" id="user-menu">
+        <button id="btn-user" class="avatar-btn" aria-haspopup="true" aria-expanded="false" aria-label="Menu profil"><span id="user-avatar" class="avatar">A</span></button>
+        <div id="user-dropdown" class="dropdown" hidden>
+          <div class="dd-head"><strong id="user-name"></strong><small id="user-role"></small></div>
+          <button id="btn-profile" class="dd-item">Profil Saya</button>
+          <button id="btn-logout" class="dd-item danger">Keluar</button>
+        </div>
       </div>
     </header>
     <main id="view" class="view"></main>

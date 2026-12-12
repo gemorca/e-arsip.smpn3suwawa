@@ -1,4 +1,4 @@
-﻿/* pages.js - halaman: Dashboard, Arsip (Modul/Nilai/Surat), Pengguna */
+/* pages.js - halaman: Dashboard, Arsip (Modul/Nilai/Surat), Pengguna */
 
 const { esc, icon, toast, modal, confirmBox, fmtDate, fmtDateTime, fmtSize, fmtMonth, fileToBase64, base64ToBlob, saveBase64, setBusy, debounce } = UI;
 
@@ -459,3 +459,54 @@ function openChangePassword() {
   });
 }
 
+
+/* ---------- Profil Saya ---------- */
+async function openProfile() {
+  let me;
+  try { me = await Api.call('auth.me'); } catch (e) { toast(e.message, 'error'); return; }
+  const row = (k, v) => `<div class="kv"><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
+  const m = modal({
+    title: 'Profil Saya',
+    body: `<div class="profile-head"><div class="avatar xl">${esc((me.nama || '?').charAt(0).toUpperCase())}</div>
+        <div><strong>${esc(me.nama)}</strong><div class="muted">${me.role === 'admin' ? 'Admin' : 'Guru / Pihak Sekolah'}</div></div></div>
+      <dl class="kvs">
+        ${row('Nama Lengkap', esc(me.nama))}
+        ${row('Username', esc(me.username))}
+        ${row('NIP', esc(me.nip || '-'))}
+        ${row('Role', me.role === 'admin' ? 'Admin' : 'Guru / Pihak Sekolah')}
+        ${row('Terakhir Login', fmtDateTime(me.last_login))}
+        ${row('Akun Dibuat', fmtDateTime(me.created_at))}
+      </dl>
+      <div class="form-actions"><button class="btn" data-close2>Tutup</button>
+        <button class="btn primary" data-edit>${icon('edit')} Edit Profil</button></div>`
+  });
+  m.el.querySelector('[data-close2]').onclick = m.close;
+  m.el.querySelector('[data-edit]').onclick = () => { m.close(); openEditProfile(me); };
+}
+
+function openEditProfile(me) {
+  const m = modal({
+    title: 'Edit Profil',
+    body: `<form id="f" novalidate>
+      <label class="field"><span>Nama Lengkap <b class="req">*</b></span><input name="nama" value="${esc(me.nama)}" maxlength="100" required></label>
+      <label class="field"><span>NIP</span><input name="nip" value="${esc(me.nip)}" maxlength="30"></label>
+      <label class="field"><span>Username</span><input value="${esc(me.username)}" disabled><small class="muted">Username dan role hanya dapat diubah oleh admin.</small></label>
+      <div class="form-error" id="ferr" hidden></div>
+      <div class="form-actions between"><button type="button" class="btn ghost-link" data-pass>${icon('key')} Ganti Password</button>
+        <span><button type="button" class="btn" data-close2>Batal</button> <button class="btn primary" type="submit">Simpan</button></span></div></form>`
+  });
+  const f = m.el.querySelector('#f'), err = m.el.querySelector('#ferr');
+  m.el.querySelector('[data-close2]').onclick = () => { m.close(); openProfile(); };
+  m.el.querySelector('[data-pass]').onclick = () => { m.close(); openChangePassword(); };
+  f.addEventListener('submit', async (ev) => {
+    ev.preventDefault(); err.hidden = true;
+    const nama = f.elements.nama.value.trim();
+    if (!nama) { err.textContent = 'Nama wajib diisi.'; err.hidden = false; return; }
+    const btn = f.querySelector('button[type=submit]'); setBusy(btn, true, 'Menyimpan...');
+    try {
+      const u = await Api.call('auth.updateProfile', { nama, nip: f.elements.nip.value.trim() });
+      applyUser(u);
+      m.close(); toast('Profil diperbarui.', 'success'); openProfile();
+    } catch (e) { err.textContent = e.message; err.hidden = false; setBusy(btn, false); }
+  });
+}
