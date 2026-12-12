@@ -233,14 +233,11 @@ async function renderResource(view, user, key) {
 
   async function download(btn, item) {
     btn.disabled = true;
-    const ld = UI.loading('Menyiapkan file untuk diunduh...');
+    toast('Menyiapkan file...');
     try {
       const f = await Api.call(key + '.download', { id: item.id });
-      ld.setText('Mengunduh file...');
       saveBase64(f.base64, f.mime, f.file_name);
-      toast('File diunduh.', 'success');
     } catch (e) { toast(e.message, 'error'); }
-    ld.close();
     btn.disabled = false;
   }
 
@@ -283,13 +280,11 @@ async function renderResource(view, user, key) {
 
   async function remove(item) {
     if (!(await confirmBox('Hapus arsip ini beserta filenya? Tindakan ini tidak dapat dibatalkan.'))) return;
-    const ld = UI.loading('Menghapus arsip dan file...');
     try {
       await Api.call(key + '.delete', { id: item.id });
       toast('Arsip dihapus.', 'success');
       loadFilters(); load();
     } catch (e) { toast(e.message, 'error'); }
-    ld.close();
   }
 
   function openForm(item) {
@@ -337,9 +332,9 @@ async function renderResource(view, user, key) {
       if (file && file.size > MAX_FILE) return showErr('Ukuran file maksimal 8 MB.');
 
       const btn = form.querySelector('button[type=submit]');
-      setBusy(btn, true, 'Menyiapkan...');
+      setBusy(btn, true, file ? 'Mengunggah...' : 'Menyimpan...');
       try {
-        if (file) { btn.lastChild.textContent = ' Membaca file...'; data.file = { name: file.name, base64: await fileToBase64(file) }; btn.lastChild.textContent = ' Mengunggah ke server...'; } else { btn.lastChild.textContent = ' Menyimpan...'; }
+        if (file) data.file = { name: file.name, base64: await fileToBase64(file) };
         if (editing) data.id = item.id;
         await Api.call(key + (editing ? '.update' : '.create'), data);
         m.close();
@@ -382,7 +377,7 @@ async function renderUsers(view, user) {
     wrap.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
       const u = byId[b.dataset.del];
       if (!(await confirmBox(`Hapus pengguna "${u.nama}"? Arsip yang pernah diunggah tetap tersimpan.`))) return;
-      const ld = UI.loading('Menghapus pengguna...'); try { await Api.call('users.delete', { id: u.id }); toast('Pengguna dihapus.', 'success'); load(); } catch (e) { toast(e.message, 'error'); } ld.close();
+      try { await Api.call('users.delete', { id: u.id }); toast('Pengguna dihapus.', 'success'); load(); } catch (e) { toast(e.message, 'error'); }
     });
   }
 
@@ -474,9 +469,7 @@ function openChangePassword() {
 /* ---------- Profil Saya ---------- */
 async function openProfile() {
   let me;
-  const ldp = UI.loading('Memuat profil...');
-  try { me = await Api.call('auth.me'); } catch (e) { ldp.close(); toast(e.message, 'error'); return; }
-  ldp.close();
+  try { me = await Api.call('auth.me'); } catch (e) { toast(e.message, 'error'); return; }
   const row = (k, v) => `<div class="kv"><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
   const m = modal({
     title: 'Profil Saya',

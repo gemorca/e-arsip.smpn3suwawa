@@ -18,20 +18,7 @@ const Api = (() => {
   const save = (s) => localStorage.setItem(KEY, JSON.stringify(s));
   const clear = () => localStorage.removeItem(KEY);
 
-  let pending = 0;
-  function progress(delta) {
-    pending += delta;
-    const el = document.getElementById('progress');
-    if (el) el.classList.toggle('on', pending > 0);
-  }
-
-  /** Semua request menyalakan bar progres tipis di atas halaman. */
   async function call(action, data = {}, opts = {}) {
-    progress(1);
-    try { return await rawCall(action, data, opts); } finally { progress(-1); }
-  }
-
-  async function rawCall(action, data = {}, opts = {}) {
     const auth = opts.auth !== false;
     const url = window.APP_CONFIG.API_URL;
     if (!url) throw new ApiError('CONFIG', 'API_URL belum diisi di js/config.js');
