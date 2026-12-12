@@ -110,7 +110,7 @@ const CHART_KEYS = [['modul', 'Modul'], ['nilai', 'Nilai'], ['suratmasuk', 'Sura
 
 async function renderDashboard(view, user) {
   view.innerHTML = `<div class="page-head"><div><h1>Dashboard</h1><p class="muted">Selamat datang, ${esc(user.nama)}.</p></div></div>
-    <div class="loading"><span class="spinner big"></span></div>`;
+    ${UI.sk.stats(6)}`;
   const d = await Api.call('dashboard.summary');
   const c = d.counts;
 
@@ -167,7 +167,7 @@ async function renderResource(view, user, key) {
         <div class="search">${icon('search')}<input type="search" id="q" placeholder="Cari..." autocomplete="off"></div>
         <div class="filters" id="filters"></div>
       </div>
-      <div id="table-wrap"><div class="loading"><span class="spinner big"></span></div></div>
+      <div id="table-wrap">${UI.sk.table(6, 6)}</div>
       <div class="pager" id="pager"></div>
     </section>`;
 
@@ -354,7 +354,7 @@ async function renderResource(view, user, key) {
 async function renderUsers(view, user) {
   view.innerHTML = `<div class="page-head"><div><h1>Pengguna</h1><p class="muted">Kelola akun admin dan guru.</p></div>
     <button class="btn primary" id="btn-add">${icon('plus')} Tambah Pengguna</button></div>
-    <section class="card"><div id="table-wrap"><div class="loading"><span class="spinner big"></span></div></div></section>`;
+    <section class="card"><div id="table-wrap">${UI.sk.table(6, 6)}</div></section>`;
   const wrap = view.querySelector('#table-wrap');
 
   async function load() {

@@ -275,3 +275,18 @@ td.actions { white-space: nowrap; }
 .chev { width: 28px; height: 28px; border-radius: 50%; background: #fff; color: var(--primary); display: flex; align-items: center; justify-content: center; flex: none; transition: transform .2s; }
 .avatar-btn[aria-expanded="true"] .chev { transform: rotate(180deg); }
 @media (max-width: 560px) { .pill-info { display: none; } .avatar-btn { gap: 6px; } }
+
+/* ---------- Skeleton loading ---------- */
+.sk {
+  background: linear-gradient(90deg, #e8ecf3 25%, #f4f6fa 40%, #e8ecf3 60%);
+  background-size: 300% 100%; animation: shimmer 1.4s ease-in-out infinite; border-radius: 6px;
+}
+.sk-line { height: 12px; }
+.sk-ic { width: 46px; height: 46px; border-radius: 12px; flex: none; }
+.sk-lines { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.sk-table { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.sk-row { display: flex; gap: 24px; padding: 16px 14px; border-bottom: 1px solid var(--line); align-items: center; }
+.sk-row:last-child { border-bottom: 0; }
+.sk-row > .sk-line { flex: 1; }
+.sk-head { background: #f7f9fc; padding: 12px 14px; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }

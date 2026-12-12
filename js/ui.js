@@ -124,5 +124,22 @@ const UI = (() => {
 
   const debounce = (fn, ms = 350) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
-  return { esc, icon, toast, modal, confirmBox, fmtDate, fmtDateTime, fmtSize, fmtMonth, fileToBase64, base64ToBlob, saveBase64, setBusy, debounce };
+  /* Skeleton loading: kerangka halaman selagi data dimuat */
+  const bar = (w, h) => `<div class="sk sk-line" style="width:${w}%;${h ? 'height:' + h + 'px' : ''}"></div>`;
+  const sk = {
+    stats: (n = 6) => `<div class="stats">${Array(n).fill(
+      `<div class="stat"><div class="sk sk-ic"></div><div class="sk-lines">${bar(35, 22)}${bar(65)}</div></div>`).join('')}</div>`,
+    table: (rows = 6, cols = 5) => {
+      const widths = [55, 40, 30, 45, 35, 50];
+      const row = () => `<div class="sk-row">${Array.from({ length: cols }, (_, i) => bar(widths[i % widths.length])).join('')}</div>`;
+      return `<div class="sk-table"><div class="sk-row sk-head">${Array.from({ length: cols }, () => bar(40, 10)).join('')}</div>${Array(rows).fill(row()).join('')}</div>`;
+    },
+    dashboard: () => `<div class="page-head"><div>${bar(180, 26)}<div style="height:8px"></div>${bar(240)}</div></div>${sk.stats(6)}
+      <div class="grid-2"><section class="card">${bar(40, 16)}<div class="sk" style="height:190px;margin-top:16px;border-radius:10px"></div></section>
+      <section class="card">${bar(40, 16)}<div style="height:12px"></div>${Array(4).fill(`<div style="padding:10px 0">${bar(70)}<div style="height:6px"></div>${bar(45, 10)}</div>`).join('')}</section></div>`,
+    page: () => `<div class="page-head"><div>${bar(180, 26)}<div style="height:8px"></div>${bar(260)}</div></div>
+      <section class="card">${bar(100, 38)}<div style="height:16px"></div>${sk.table(6, 6)}</section>`
+  };
+
+  return { esc, icon, toast, modal, confirmBox, fmtDate, fmtDateTime, fmtSize, fmtMonth, fileToBase64, base64ToBlob, saveBase64, setBusy, debounce, sk };
 })();

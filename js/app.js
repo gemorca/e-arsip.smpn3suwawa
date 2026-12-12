@@ -70,7 +70,7 @@ async function route() {
 
   const view = $('#view');
   const token = ++navToken;
-  view.innerHTML = '<div class="loading"><span class="spinner big"></span></div>';
+  view.innerHTML = key === 'dashboard' ? UI.sk.dashboard() : UI.sk.page();
   try {
     if (key === 'dashboard') await renderDashboard(view, currentUser);
     else if (key === 'users') await renderUsers(view, currentUser);
