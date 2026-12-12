@@ -1,5 +1,3 @@
-/* pages.js - halaman: Dashboard, Arsip (Modul/Nilai/Surat), Pengguna */
-
 const { esc, icon, toast, modal, confirmBox, fmtDate, fmtDateTime, fmtSize, fmtMonth, fileToBase64, compressAvatar, base64ToBlob, saveBase64, setBusy, debounce } = UI;
 
 const KELAS = ['VII', 'VIII', 'IX'];
@@ -44,7 +42,6 @@ function fileChip(name, size) {
 
 const RES_ICONS = { modul: 'book', nilai: 'grade', suratmasuk: 'inbox', suratkeluar: 'send' };
 
-/* ---------- Definisi resource ---------- */
 const RESOURCES = {
   modul: {
     title: 'Arsip Modul', nav: 'Arsip Modul', icon: 'book', canCreate: () => true,
@@ -133,7 +130,6 @@ const RESOURCES = {
   }
 };
 
-/* ---------- Dashboard ---------- */
 const CHART_KEYS = [['modul', 'Modul'], ['nilai', 'Nilai'], ['suratmasuk', 'Surat Masuk'], ['suratkeluar', 'Surat Keluar']];
 
 async function renderDashboard(view, user) {
@@ -261,7 +257,6 @@ async function renderDashboard(view, user) {
     ${adminBox}`;
 }
 
-/* ---------- Arsip generik ---------- */
 async function renderResource(view, user, key) {
   const def = RESOURCES[key];
   const state = { q: '', page: 1, pageSize: 10, filters: {} };
@@ -325,7 +320,7 @@ async function renderResource(view, user, key) {
         syncResetBtn();
         load();
       }));
-    } catch (e) { /* filter opsional */ }
+    } catch (e) {  }
   }
 
   async function load() {
@@ -549,7 +544,6 @@ async function renderResource(view, user, key) {
   await load();
 }
 
-/* ---------- Pengguna (admin) ---------- */
 async function renderUsers(view, user) {
   view.innerHTML = `<div class="page-head">
       <div class="page-title-group">
@@ -623,7 +617,7 @@ async function renderUsers(view, user) {
   async function loadKepsek() {
     try {
       kepsek = await Api.call('settings.kepsek', {}, { cache: true });
-    } catch (e) { /* biarkan default bila backend belum di-redeploy */ }
+    } catch (e) {  }
     drawKepsek();
   }
 
@@ -849,7 +843,6 @@ async function renderUsers(view, user) {
   await load();
 }
 
-/* ---------- Ganti password sendiri ---------- */
 function openChangePassword() {
   const m = modal({
     title: 'Ganti Password Akun',
@@ -873,7 +866,6 @@ function openChangePassword() {
   });
 }
 
-/* ---------- Profil Saya ---------- */
 function openProfile() {
   let me = currentUser || Api.user();
   if (!me) {
@@ -913,7 +905,6 @@ function openProfile() {
   };
   bindActions();
 
-  // Sinkronisasi latar belakang tanpa menahan pembukaan modal (0ms)
   if (!Api.peek('auth.me')) {
     Api.call('auth.me', {}, { cache: true }).then((fresh) => {
       if (!fresh) return;

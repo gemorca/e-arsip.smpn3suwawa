@@ -1,5 +1,3 @@
-/* app.js - login, shell, router */
-
 const NAV = [
   { key: 'dashboard', label: 'Dashboard', icon: 'home', group: 'Ringkasan' },
   { key: 'modul', label: 'Arsip Modul', icon: 'book', group: 'Dokumen & Arsip' },
@@ -82,7 +80,6 @@ function toggleMenu(open) {
   $('#btn-user').setAttribute('aria-expanded', String(open));
 }
 
-/** Dipanggil setelah profil diubah supaya tampilan ikut diperbarui. */
 function applyUser(user) {
   currentUser = user;
   Api.setUser(user);
@@ -164,7 +161,6 @@ async function doLogout() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Efek riak saat tombol diklik
   document.addEventListener('pointerdown', (e) => {
     const b = e.target.closest('.btn, .icon-btn');
     if (!b || b.disabled) return;

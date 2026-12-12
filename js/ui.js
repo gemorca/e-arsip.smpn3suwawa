@@ -1,5 +1,3 @@
-/* ui.js - helper tampilan: escape, toast, modal, format, ikon */
-
 const UI = (() => {
   const esc = (v) => String(v === undefined || v === null ? '' : v)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -47,7 +45,6 @@ const UI = (() => {
     setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, 3800);
   }
 
-  /** Modal generik. Return { el, close }. */
   function modal({ title, body, wide, xl, onClose }) {
     const ov = document.createElement('div');
     ov.className = 'overlay';
@@ -128,10 +125,6 @@ const UI = (() => {
     });
   }
 
-  /**
-   * Kompres foto profil otomatis jadi persegi (256x256 maks, center-crop, WebP/JPEG)
-   * dengan target <= 32 KB (batas aman <= 45000 karakter data URL untuk sel Google Sheet).
-   */
   function compressAvatar(file) {
     return new Promise((resolve, reject) => {
       if (!file || !/^image\/(jpeg|png|webp|gif|bmp)$/i.test(file.type)) {
@@ -215,7 +208,6 @@ const UI = (() => {
 
   const debounce = (fn, ms = 350) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
-  /* Skeleton loading: kerangka halaman selagi data dimuat */
   const bar = (w, h) => `<div class="sk sk-line" style="width:${w}%;${h ? 'height:' + h + 'px' : ''}"></div>`;
   const sk = {
     stats: (n = 6) => `<div class="stats">${Array(n).fill(
@@ -232,7 +224,6 @@ const UI = (() => {
       <section class="card"><div class="sk" style="height:54px;border-radius:14px"></div><div style="height:18px"></div>${sk.table(6, 6)}</section>`
   };
 
-  /** Overlay "sedang diproses" untuk aksi yang memakan waktu. Return { setText, close }. */
   function loading(text) {
     const ov = document.createElement('div');
     ov.className = 'overlay busy-ov';

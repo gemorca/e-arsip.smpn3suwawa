@@ -1,21 +1,11 @@
-/**
- * Arsip Digital SMP Negeri 3 Suwawa - backend Google Apps Script (satu file).
- * Bagian: Config, Utils, Db, Drive, Auth, Users, Resources, Dashboard, Router, Setup.
- */
-
-// ==================== CONFIG ====================
-/**
- * Config.gs - konfigurasi global, skema sheet, dan definisi resource arsip.
- */
-
 var APP = {
   NAME: 'Arsip Digital SMP Negeri 3 Suwawa',
   VERSION: '1.0.0',
-  SESSION_TTL: 6 * 60 * 60,        // detik (maks CacheService = 21600)
+  SESSION_TTL: 6 * 60 * 60,
   MAX_LOGIN_FAIL: 5,
   LOCK_SECONDS: 15 * 60,
-  MAX_FILE_BYTES: 8 * 1024 * 1024, // 8 MB
-  MAX_FOTO_CHARS: 48000,           // batas karakter data URL foto profil di sel Sheet
+  MAX_FILE_BYTES: 8 * 1024 * 1024,
+  MAX_FOTO_CHARS: 48000,
   PAGE_SIZE_DEFAULT: 10,
   PAGE_SIZE_MAX: 100,
   HASH_ROUNDS: 1000
@@ -23,7 +13,6 @@ var APP = {
 
 var ROLES = { ADMIN: 'admin', GURU: 'guru' };
 
-/** Ekstensi file yang diizinkan -> mime type (mime ditentukan server, bukan klien). */
 var ALLOWED_FILES = {
   pdf: 'application/pdf',
   doc: 'application/msword',
@@ -53,14 +42,6 @@ var SIFAT = ['Biasa', 'Penting', 'Segera', 'Rahasia'];
 var RE_TAHUN_AJARAN = /^\d{4}\/\d{4}$/;
 var RE_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/**
- * Definisi resource arsip.
- *  fields   : kolom yang boleh diisi klien (req, max, enum, pattern)
- *  search   : kolom yang dicari oleh parameter q
- *  filters  : kolom yang boleh difilter persis
- *  read/write : role yang diizinkan
- *  ownOnly  : guru hanya boleh akses record miliknya (uploader_id)
- */
 var RESOURCES = {
   modul: {
     sheet: 'Modul',
@@ -96,7 +77,7 @@ var RESOURCES = {
     filters: ['mapel', 'kelas', 'semester', 'tahun_ajaran', 'jenis'],
     read: [ROLES.ADMIN, ROLES.GURU],
     write: [ROLES.ADMIN, ROLES.GURU],
-    ownOnly: { read: true, write: true }   // nilai bersifat sensitif: guru hanya lihat miliknya
+    ownOnly: { read: true, write: true }
   },
   suratmasuk: {
     sheet: 'SuratMasuk',
@@ -138,7 +119,6 @@ var RESOURCES = {
   }
 };
 
-/** Skema kolom semua sheet (urutan = urutan kolom). */
 function buildSchemas_() {
   var schemas = {
     Users: ['id', 'username', 'nama', 'nip', 'role', 'aktif', 'password_hash', 'salt', 'created_at', 'last_login', 'foto'],
@@ -154,18 +134,12 @@ function buildSchemas_() {
 
 var SCHEMAS = buildSchemas_();
 
-/** Nama folder Drive per resource. */
 var FOLDER_NAMES = {
   MODUL: 'Arsip Modul',
   NILAI: 'Arsip Nilai',
   SURAT_MASUK: 'Surat Masuk',
   SURAT_KELUAR: 'Surat Keluar'
 };
-
-// ==================== UTILS ====================
-/**
- * Utils.gs - helper umum: error, respon JSON, properti, validasi.
- */
 
 class AppError extends Error {
   constructor(code, message) {
@@ -196,7 +170,6 @@ function str_(v) {
   return v === undefined || v === null ? '' : String(v).trim();
 }
 
-/** Validasi data klien berdasarkan definisi fields. partial=true: hanya validasi field yang dikirim. */
 function validateFields_(fields, data, partial) {
   var out = {};
   Object.keys(fields).forEach(function (name) {
@@ -214,13 +187,6 @@ function validateFields_(fields, data, partial) {
   });
   return out;
 }
-
-// ==================== DB ====================
-/**
- * Db.gs - lapisan akses Spreadsheet sebagai database.
- * Semua kolom disimpan sebagai teks ('@') supaya tanggal/angka tidak berubah format
- * dan nilai berawalan "=" tidak dievaluasi sebagai formula.
- */
 
 var Db = {
   sheet: function (name) {
@@ -338,22 +304,15 @@ var Audit = {
         target: target || '',
         detail: detail ? String(detail).substring(0, 500) : ''
       });
-    } catch (e) { /* log tidak boleh menggagalkan aksi utama */ }
+    } catch (e) {  }
   }
 };
-
-// ==================== DRIVE ====================
-/**
- * Drive.gs - penyimpanan file arsip di Google Drive.
- * File bersifat privat (tidak dibagikan). Unduhan lewat action *.download dengan cek role.
- */
 
 var Files = {
   folder: function (key) {
     return DriveApp.getFolderById(prop_('FOLDER_' + key));
   },
 
-  /** file: { name, base64 }. Return { file_id, file_name, mime, size }. */
   save: function (folderKey, file) {
     if (!file || !file.name || !file.base64) throw new AppError('VALIDATION', 'File wajib diunggah.');
     var name = str_(file.name).replace(/[\\\/:*?"<>|]/g, '_').substring(0, 150);
@@ -373,10 +332,9 @@ var Files = {
 
   trash: function (fileId) {
     if (!fileId) return;
-    try { DriveApp.getFileById(fileId).setTrashed(true); } catch (e) { /* sudah hilang */ }
+    try { DriveApp.getFileById(fileId).setTrashed(true); } catch (e) {  }
   },
 
-  /** Konversi Word/Excel/PowerPoint ke PDF (file asli tetap privat; salinan sementara dihapus). */
   preview: function (fileId, mime) {
     var target = PREVIEW_CONVERT[mime];
     if (!target) throw new AppError('VALIDATION', 'Pratinjau tidak tersedia untuk tipe file ini.');
@@ -389,7 +347,7 @@ var Files = {
       console.error('Preview gagal: ' + e);
       throw new AppError('PREVIEW', 'Pratinjau gagal: ' + e.message + ' (cek layanan Drive v3 aktif dan izin sudah disetujui).');
     } finally {
-      if (copy && copy.id) { try { Drive.Files.remove(copy.id); } catch (e2) { /* abaikan */ } }
+      if (copy && copy.id) { try { Drive.Files.remove(copy.id); } catch (e2) {  } }
     }
   },
 
@@ -398,11 +356,6 @@ var Files = {
     return Utilities.base64Encode(blob.getBytes());
   }
 };
-
-// ==================== AUTH ====================
-/**
- * Auth.gs - login, sesi (token di CacheService), hash password.
- */
 
 var Auth = {
   hash: function (password, salt) {
@@ -450,7 +403,6 @@ var Auth = {
     return { token: token, expires_in: APP.SESSION_TTL, user: Auth.publicUser(user) };
   },
 
-  /** Validasi token; selalu baca ulang user supaya akun nonaktif/ganti role langsung berlaku. */
   requireSession: function (token) {
     if (!token) throw new AppError('AUTH', 'Sesi tidak valid. Silakan login.');
     var userId = CacheService.getScriptCache().get('sess_' + token);
@@ -506,11 +458,6 @@ var Auth = {
   }
 };
 
-// ==================== SETTINGS (KEPALA SEKOLAH) ====================
-/**
- * Settings.gs - data pengaturan sekolah (Kepala Sekolah, tanpa akun login).
- */
-
 var Settings = {
   getKepsek: function () {
     var row = Db.findById('Settings', 'kepsek');
@@ -565,11 +512,6 @@ var Settings = {
     return valObj;
   }
 };
-
-// ==================== USERS ====================
-/**
- * Users.gs - manajemen akun (khusus admin).
- */
 
 var Users = {
   list: function () {
@@ -647,12 +589,6 @@ var Users = {
   }
 };
 
-// ==================== RESOURCES ====================
-/**
- * Resources.gs - CRUD generik untuk Modul, Nilai, Surat Masuk, Surat Keluar.
- * Aturan akses dibaca dari RESOURCES di Config.gs.
- */
-
 var Res = {
   canRead: function (r, user, rec) {
     if (r.read.indexOf(user.role) < 0) return false;
@@ -675,7 +611,7 @@ var Res = {
     var o = {};
     Object.keys(rec).forEach(function (k) { o[k] = rec[k]; });
     o.size = Number(rec.size) || 0;
-    delete o.file_id; // id Drive tidak diekspos ke klien
+    delete o.file_id;
     return o;
   },
 
@@ -726,7 +662,7 @@ var Res = {
   create: function (r, user, data) {
     if (!Res.canWrite(r, user, null)) throw new AppError('FORBIDDEN', 'Anda tidak boleh menambah ' + r.label + '.');
     var clean = validateFields_(r.fields, data, false);
-    var fileInfo = Files.save(r.folder, data.file); // validasi file sebelum tulis baris
+    var fileInfo = Files.save(r.folder, data.file);
     var now = nowIso_();
     var rec = { id: newId_() };
     Object.keys(clean).forEach(function (k) { rec[k] = clean[k]; });
@@ -791,7 +727,6 @@ var Res = {
     return { file_name: rec.file_name, mime: 'application/pdf', base64: Files.preview(rec.file_id, rec.mime) };
   },
 
-  /** Nilai unik untuk dropdown filter (mapel, kelas, tahun ajaran). */
   options: function (r, user) {
     var rows = Res.visible(r, user);
     var out = {};
@@ -803,11 +738,6 @@ var Res = {
     return out;
   }
 };
-
-// ==================== DASHBOARD ====================
-/**
- * Dashboard.gs - ringkasan statistik sesuai hak akses user.
- */
 
 var Dashboard = {
   summary: function (user) {
@@ -859,15 +789,6 @@ var Dashboard = {
     return out;
   }
 };
-
-// ==================== CODE ====================
-/**
- * Code.gs - entry point Web App & router.
- *
- * Protokol: POST (Content-Type: text/plain agar tanpa preflight CORS)
- *   body: { "action": "modul.list", "token": "...", "data": { ... } }
- *   resp: { "ok": true, "data": ... }  |  { "ok": false, "error": { "code", "message" } }
- */
 
 function doGet() {
   return json_({ ok: true, data: { app: APP.NAME, version: APP.VERSION, status: 'online' } });
@@ -946,28 +867,18 @@ function Code_logList_(data) {
   return { items: rows.slice((page - 1) * pageSize, page * pageSize), total: rows.length, page: page, pageSize: pageSize, pages: pages };
 }
 
-// ==================== SETUP ====================
-/**
- * Setup.gs - jalankan setup() SEKALI dari editor Apps Script.
- * Membuat Spreadsheet database, folder Drive, header sheet, dan akun admin awal.
- * Password admin awal dicetak di log eksekusi - WAJIB diganti setelah login pertama.
- */
-
 function setup() {
   var props = PropertiesService.getScriptProperties();
   if (props.getProperty('SPREADSHEET_ID')) {
     throw new Error('Setup sudah pernah dijalankan. Hapus properti skrip bila ingin mengulang (hati-hati).');
   }
 
-  // 1. Folder root + subfolder
   var root = DriveApp.createFolder('ARSIP DIGITAL - SMP NEGERI 3 SUWAWA');
   props.setProperty('FOLDER_ROOT', root.getId());
   Object.keys(FOLDER_NAMES).forEach(function (key) {
     props.setProperty('FOLDER_' + key, root.createFolder(FOLDER_NAMES[key]).getId());
   });
 
-  // 2. Spreadsheet database
-  // Script terikat (container-bound): pakai Spreadsheet tempat script ini dibuat.
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) throw new Error('Jalankan setup dari Apps Script yang dibuka lewat Spreadsheet (Ekstensi > Apps Script).');
   ss.rename('DB Arsip Digital - SMPN 3 Suwawa');
@@ -991,7 +902,6 @@ function setup() {
     sheet.setFrozenRows(1);
   });
 
-  // 3. Admin awal
   var password = 'Admin' + Math.floor(100000 + Math.random() * 900000);
   var salt = Auth.newSalt();
   Db.insert('Users', {
@@ -1004,5 +914,3 @@ function setup() {
   Logger.log('Folder Drive : ' + root.getUrl());
   Logger.log('Login admin  : username=admin  password=' + password + '  (segera ganti!)');
 }
-
-

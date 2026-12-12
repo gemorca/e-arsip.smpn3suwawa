@@ -1,5 +1,3 @@
-/* api.js - komunikasi ke Google Apps Script + penyimpanan sesi */
-
 class ApiError extends Error {
   constructor(code, message) { super(message); this.code = code; }
 }
@@ -11,7 +9,7 @@ const Api = (() => {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
       if (s && s.exp > Date.now()) return s;
-    } catch (e) { /* abaikan */ }
+    } catch (e) {  }
     localStorage.removeItem(KEY);
     return null;
   };
@@ -54,7 +52,7 @@ const Api = (() => {
     try {
       res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // tanpa preflight CORS
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ action, token: auth && s ? s.token : undefined, data })
       });
     } catch (e) {
@@ -74,7 +72,6 @@ const Api = (() => {
     return json.data;
   }
 
-  /** Muat data awal ke cache saat splash screen agar navigasi terasa 0ms. */
   async function preload(user, onProgress) {
     const defList = { q: '', page: 1, pageSize: 10, filters: {} };
     const tasks = [
@@ -110,7 +107,7 @@ const Api = (() => {
   }
 
   async function logout() {
-    try { await call('auth.logout'); } catch (e) { /* abaikan */ }
+    try { await call('auth.logout'); } catch (e) {  }
     clear();
   }
 
