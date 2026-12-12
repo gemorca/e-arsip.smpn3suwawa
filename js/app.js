@@ -1,12 +1,12 @@
 /* app.js - login, shell, router */
 
 const NAV = [
-  { key: 'dashboard', label: 'Dashboard', icon: 'home' },
-  { key: 'modul', label: 'Arsip Modul', icon: 'book' },
-  { key: 'nilai', label: 'Arsip Nilai', icon: 'grade' },
-  { key: 'suratmasuk', label: 'Surat Masuk', icon: 'inbox' },
-  { key: 'suratkeluar', label: 'Surat Keluar', icon: 'send' },
-  { key: 'users', label: 'Pengguna', icon: 'users', admin: true }
+  { key: 'dashboard', label: 'Dashboard', icon: 'home', group: 'Ringkasan' },
+  { key: 'modul', label: 'Arsip Modul', icon: 'book', group: 'Dokumen & Arsip' },
+  { key: 'nilai', label: 'Arsip Nilai', icon: 'grade', group: 'Dokumen & Arsip' },
+  { key: 'suratmasuk', label: 'Surat Masuk', icon: 'inbox', group: 'Dokumen & Arsip' },
+  { key: 'suratkeluar', label: 'Surat Keluar', icon: 'send', group: 'Dokumen & Arsip' },
+  { key: 'users', label: 'Pengguna', icon: 'users', admin: true, group: 'Administrasi' }
 ];
 
 const $ = (s) => document.querySelector(s);
@@ -19,6 +19,10 @@ function showLogin() {
   $('#app').hidden = true;
   $('#login').hidden = false;
   $('#login-form').reset();
+  const passIn = $('#login-pass');
+  const toggleBtn = $('#toggle-pass');
+  if (passIn) passIn.type = 'password';
+  if (toggleBtn) toggleBtn.textContent = 'Tampilkan';
   $('#login-user').focus();
 }
 
@@ -42,7 +46,7 @@ async function runSplash(user) {
   await new Promise((r) => setTimeout(r, 220));
   sp.classList.add('out');
   showApp(user);
-  setTimeout(() => { sp.hidden = true; sp.classList.remove('out'); }, 320);
+  setTimeout(() => { sp.hidden = true; sp.classList.remove('out'); }, 340);
 }
 
 function initials(nama) {
@@ -53,7 +57,7 @@ function initials(nama) {
 function renderUserPill(user) {
   $('#user-avatar').textContent = initials(user.nama);
   $('#pill-name').textContent = user.nama;
-  $('#pill-sub').textContent = user.nip ? 'NIP: ' + user.nip : (user.role === 'admin' ? 'Admin' : 'Guru / Pihak Sekolah');
+  $('#pill-sub').textContent = user.nip ? 'NIP: ' + user.nip : (user.role === 'admin' ? 'Administrator' : 'Guru / Pihak Sekolah');
 }
 
 function toggleMenu(open) {
@@ -69,15 +73,37 @@ function applyUser(user) {
   renderUserPill(user);
 }
 
+function buildNavHtml(user) {
+  const items = NAV.filter((n) => !n.admin || user.role === 'admin');
+  let lastGroup = '';
+  return items.map((n) => {
+    let head = '';
+    if (n.group && n.group !== lastGroup) {
+      lastGroup = n.group;
+      head = `<div class="nav-section">${UI.esc(n.group)}</div>`;
+    }
+    return `${head}<a href="#/${n.key}" data-nav="${n.key}">${UI.icon(n.icon, 19)}<span>${UI.esc(n.label)}</span></a>`;
+  }).join('');
+}
+
+function updateDateChip() {
+  const el = $('#topbar-date');
+  if (!el) return;
+  const formatted = new Date().toLocaleDateString('id-ID', {
+    weekday: 'long', day: 'numeric', month: 'short', year: 'numeric'
+  });
+  el.innerHTML = `${UI.icon('calendar', 14)}<span>${UI.esc(formatted)}</span>`;
+}
+
 function showApp(user) {
   currentUser = user;
   $('#login').hidden = true;
   $('#app').hidden = false;
-  $('#nav').innerHTML = NAV.filter((n) => !n.admin || user.role === 'admin')
-    .map((n) => `<a href="#/${n.key}" data-nav="${n.key}">${UI.icon(n.icon, 20)}<span>${n.label}</span></a>`).join('');
+  $('#nav').innerHTML = buildNavHtml(user);
   $('#user-name').textContent = user.nama;
-  $('#user-role').textContent = user.role === 'admin' ? 'Admin' : 'Guru / Pihak Sekolah';
+  $('#user-role').textContent = user.role === 'admin' ? 'Administrator Sekolah' : 'Guru / Pihak Sekolah';
   renderUserPill(user);
+  updateDateChip();
   if (!location.hash || location.hash === '#/') location.hash = '#/dashboard';
   route();
 }
@@ -90,6 +116,8 @@ async function route() {
 
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === key));
   $('#sidebar').classList.remove('open');
+  const titleEl = $('#topbar-title');
+  if (titleEl) titleEl.textContent = valid.label;
   document.title = valid.label + ' | Arsip Digital SMPN 3 Suwawa';
 
   const view = $('#view');
@@ -105,14 +133,14 @@ async function route() {
     else await renderResource(view, currentUser, key);
   } catch (e) {
     if (token !== navToken || e.code === 'AUTH') return;
-    view.innerHTML = `<div class="card empty"><p>${UI.esc(e.message)}</p><button class="btn" onclick="route()">Coba lagi</button></div>`;
+    view.innerHTML = `<div class="card"><div class="empty"><div class="empty-ic">${UI.icon('alert', 26)}</div><p>${UI.esc(e.message)}</p><div style="margin-top:12px"><button class="btn primary" onclick="route()">Muat Ulang</button></div></div></div>`;
   }
   window.scrollTo(0, 0);
 }
 
 async function doLogout() {
   toggleMenu(false);
-  if (!(await UI.confirmBox('Apakah Anda yakin ingin keluar dari aplikasi?', 'Ya, Keluar', 'Tidak'))) return;
+  if (!(await UI.confirmBox('Apakah Anda yakin ingin keluar dari sesi aplikasi?', 'Ya, Keluar', 'Batal'))) return;
   await Api.logout();
   location.hash = '';
   showLogin();
@@ -138,7 +166,7 @@ document.addEventListener('DOMContentLoaded', () => {
     e.preventDefault();
     const err = $('#login-error'); err.hidden = true;
     const btn = e.target.querySelector('button[type=submit]');
-    UI.setBusy(btn, true, 'Masuk...');
+    UI.setBusy(btn, true, 'Memverifikasi...');
     try {
       const user = await Api.login($('#login-user').value, $('#login-pass').value);
       await runSplash(user);
@@ -148,19 +176,23 @@ document.addEventListener('DOMContentLoaded', () => {
     UI.setBusy(btn, false);
   });
 
-  $('#toggle-pass').addEventListener('click', () => {
+  $('#toggle-pass').addEventListener('click', (e) => {
     const i = $('#login-pass');
-    i.type = i.type === 'password' ? 'text' : 'password';
+    const show = i.type === 'password';
+    i.type = show ? 'text' : 'password';
+    e.currentTarget.textContent = show ? 'Sembunyikan' : 'Tampilkan';
   });
   $('#btn-logout').addEventListener('click', doLogout);
   $('#btn-profile').addEventListener('click', () => { toggleMenu(false); openProfile(); });
+  const quickPass = $('#btn-pass-quick');
+  if (quickPass) quickPass.addEventListener('click', () => { toggleMenu(false); openChangePassword(); });
   $('#btn-user').addEventListener('click', (e) => { e.stopPropagation(); toggleMenu($('#user-dropdown').hidden); });
   document.addEventListener('click', (e) => { if (!$('#user-menu').contains(e.target)) toggleMenu(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleMenu(false); });
   $('#btn-menu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
   $('#scrim').addEventListener('click', () => $('#sidebar').classList.remove('open'));
   window.addEventListener('hashchange', route);
-  window.addEventListener('auth:expired', () => { UI.toast('Sesi berakhir. Silakan login kembali.', 'error'); showLogin(); });
+  window.addEventListener('auth:expired', () => { UI.toast('Sesi berakhir. Silakan masuk kembali.', 'error'); showLogin(); });
 
   const s = Api.session();
   if (s) showApp(s.user); else showLogin();

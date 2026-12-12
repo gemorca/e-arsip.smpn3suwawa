@@ -6,13 +6,14 @@ const UI = (() => {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
   const ICONS = {
-    home: '<path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+    home: '<path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5H15v-6.5H9V21.5H4.5A1.5 1.5 0 0 1 3 20z"/>',
     book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
     grade: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 12h6M9 16h6"/>',
     inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
     send: '<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',
     users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>',
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/>',
     edit: '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/>',
     trash: '<path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
@@ -21,7 +22,14 @@ const UI = (() => {
     key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M17 6l3 3M14 9l2 2"/>',
     search: '<circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>',
     folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+    file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
     eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+    check: '<circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/>',
+    alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+    clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+    calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    refresh: '<path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>',
     x: '<path d="M18 6L6 18M6 6l12 12"/>'
   };
   const icon = (n, size = 18) =>
@@ -31,7 +39,8 @@ const UI = (() => {
     const box = document.getElementById('toasts');
     const t = document.createElement('div');
     t.className = 'toast ' + type;
-    t.textContent = msg;
+    const icName = type === 'success' ? 'check' : type === 'error' ? 'alert' : 'info';
+    t.innerHTML = `${icon(icName, 18)}<span>${esc(msg)}</span>`;
     box.appendChild(t);
     setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, 3800);
   }
@@ -45,28 +54,44 @@ const UI = (() => {
       <div class="modal-body">${body}</div></div>`;
     document.body.appendChild(ov);
     document.body.classList.add('no-scroll');
+    let closed = false;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        const all = document.querySelectorAll('.overlay:not(.busy-ov)');
+        if (all[all.length - 1] === ov) close();
+      }
+    };
     const close = () => {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener('keydown', onKey);
       ov.remove();
       if (onClose) onClose();
       if (!document.querySelector('.overlay')) document.body.classList.remove('no-scroll');
     };
+    document.addEventListener('keydown', onKey);
     ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(); });
     ov.querySelector('[data-close]').addEventListener('click', close);
-    const first = ov.querySelector('input,select,textarea');
+    const first = ov.querySelector('input:not([type=file]),select,textarea');
     if (first) first.focus();
     return { el: ov, close };
   }
 
   function confirmBox(message, okText = 'Hapus', noText = 'Batal') {
     return new Promise((resolve) => {
+      let settled = false;
+      const done = (val) => { if (!settled) { settled = true; resolve(val); } };
       const m = modal({
-        title: 'Konfirmasi',
-        body: `<p>${esc(message)}</p><div class="form-actions">
-          <button class="btn" data-no>${esc(noText)}</button><button class="btn danger" data-yes>${esc(okText)}</button></div>`
+        title: 'Konfirmasi Tindakan',
+        onClose: () => done(false),
+        body: `<p style="color:var(--text-soft);line-height:1.6">${esc(message)}</p>
+          <div class="form-actions">
+            <button class="btn" data-no>${esc(noText)}</button>
+            <button class="btn danger" data-yes>${esc(okText)}</button>
+          </div>`
       });
-      m.el.querySelector('[data-no]').onclick = () => { m.close(); resolve(false); };
-      m.el.querySelector('[data-close]').addEventListener('click', () => resolve(false));
-      m.el.querySelector('[data-yes]').onclick = () => { m.close(); resolve(true); };
+      m.el.querySelector('[data-no]').onclick = () => { done(false); m.close(); };
+      m.el.querySelector('[data-yes]').onclick = () => { done(true); m.close(); };
     });
   }
 
@@ -128,17 +153,17 @@ const UI = (() => {
   const bar = (w, h) => `<div class="sk sk-line" style="width:${w}%;${h ? 'height:' + h + 'px' : ''}"></div>`;
   const sk = {
     stats: (n = 6) => `<div class="stats">${Array(n).fill(
-      `<div class="stat"><div class="sk sk-ic"></div><div class="sk-lines">${bar(35, 22)}${bar(65)}</div></div>`).join('')}</div>`,
+      `<div class="stat"><div class="sk sk-ic"></div><div class="sk-lines">${bar(38, 22)}${bar(68)}</div></div>`).join('')}</div>`,
     table: (rows = 6, cols = 5) => {
       const widths = [55, 40, 30, 45, 35, 50];
       const row = () => `<div class="sk-row">${Array.from({ length: cols }, (_, i) => bar(widths[i % widths.length])).join('')}</div>`;
-      return `<div class="sk-table"><div class="sk-row sk-head">${Array.from({ length: cols }, () => bar(40, 10)).join('')}</div>${Array(rows).fill(row()).join('')}</div>`;
+      return `<div class="sk-table"><div class="sk-row sk-head">${Array.from({ length: cols }, () => bar(42, 10)).join('')}</div>${Array(rows).fill(row()).join('')}</div>`;
     },
-    dashboard: () => `<div class="page-head"><div>${bar(180, 26)}<div style="height:8px"></div>${bar(240)}</div></div>${sk.stats(6)}
-      <div class="grid-2"><section class="card">${bar(40, 16)}<div class="sk" style="height:190px;margin-top:16px;border-radius:10px"></div></section>
-      <section class="card">${bar(40, 16)}<div style="height:12px"></div>${Array(4).fill(`<div style="padding:10px 0">${bar(70)}<div style="height:6px"></div>${bar(45, 10)}</div>`).join('')}</section></div>`,
-    page: () => `<div class="page-head"><div>${bar(180, 26)}<div style="height:8px"></div>${bar(260)}</div></div>
-      <section class="card">${bar(100, 38)}<div style="height:16px"></div>${sk.table(6, 6)}</section>`
+    dashboard: () => `<div class="sk" style="height:124px;border-radius:22px;margin-bottom:22px"></div>${sk.stats(6)}
+      <div class="grid-2"><section class="card">${bar(42, 16)}<div class="sk" style="height:200px;margin-top:18px;border-radius:12px"></div></section>
+      <section class="card">${bar(42, 16)}<div style="height:12px"></div>${Array(4).fill(`<div style="padding:10px 0">${bar(72)}<div style="height:6px"></div>${bar(46, 10)}</div>`).join('')}</section></div>`,
+    page: () => `<div class="page-head"><div class="page-title-group"><div class="sk sk-ic"></div><div><div class="sk sk-line" style="width:170px;height:24px"></div><div style="height:8px"></div><div class="sk sk-line" style="width:240px"></div></div></div></div>
+      <section class="card"><div class="sk" style="height:54px;border-radius:14px"></div><div style="height:18px"></div>${sk.table(6, 6)}</section>`
   };
 
   /** Overlay "sedang diproses" untuk aksi yang memakan waktu. Return { setText, close }. */

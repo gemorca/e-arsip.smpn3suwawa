@@ -14,26 +14,54 @@ function tahunAjaranNow() {
   return `${y}/${y + 1}`;
 }
 
+function greetingTime() {
+  const h = new Date().getHours();
+  if (h < 11) return 'Selamat Pagi';
+  if (h < 15) return 'Selamat Siang';
+  if (h < 18) return 'Selamat Sore';
+  return 'Selamat Malam';
+}
+
 const badge = (v) => `<span class="badge s-${esc(String(v).toLowerCase())}">${esc(v)}</span>`;
+
+function fileChip(name, size) {
+  const n = String(name || 'dokumen');
+  const ext = (n.split('.').pop() || '').toLowerCase();
+  let cls = 'file', lbl = ext ? ext.slice(0, 4) : 'FILE';
+  if (ext === 'pdf') { cls = 'pdf'; lbl = 'PDF'; }
+  else if (['doc', 'docx'].includes(ext)) { cls = 'doc'; lbl = 'WORD'; }
+  else if (['xls', 'xlsx'].includes(ext)) { cls = 'xls'; lbl = 'XLS'; }
+  else if (['ppt', 'pptx'].includes(ext)) { cls = 'ppt'; lbl = 'PPT'; }
+  else if (['jpg', 'jpeg', 'png'].includes(ext)) { cls = 'img'; lbl = 'IMG'; }
+  return `<div class="file-chip" title="${esc(n)}">
+    <span class="ext-badge ext-${cls}">${esc(lbl)}</span>
+    <div class="file-meta">
+      <div class="file-name">${esc(n)}</div>
+      <div class="muted small">${fmtSize(size)}</div>
+    </div>
+  </div>`;
+}
+
+const RES_ICONS = { modul: 'book', nilai: 'grade', suratmasuk: 'inbox', suratkeluar: 'send' };
 
 /* ---------- Definisi resource ---------- */
 const RESOURCES = {
   modul: {
     title: 'Arsip Modul', nav: 'Arsip Modul', icon: 'book', canCreate: () => true,
-    subtitle: 'Modul ajar, RPP, dan bahan ajar guru.',
+    subtitle: 'Modul ajar, RPP, dan bahan ajar guru yang tersimpan terpusat.',
     fields: [
-      { name: 'judul', label: 'Judul Modul', type: 'text', req: true, full: true },
-      { name: 'mapel', label: 'Mata Pelajaran', type: 'text', req: true },
+      { name: 'judul', label: 'Judul Modul', type: 'text', req: true, full: true, placeholder: 'Contoh: Modul Ajar Matematika Bab 1' },
+      { name: 'mapel', label: 'Mata Pelajaran', type: 'text', req: true, placeholder: 'Contoh: Matematika' },
       { name: 'kelas', label: 'Kelas', type: 'select', options: KELAS, req: true },
       { name: 'semester', label: 'Semester', type: 'select', options: SEMESTER, req: true },
       { name: 'tahun_ajaran', label: 'Tahun Ajaran', type: 'text', req: true, def: tahunAjaranNow, placeholder: '2025/2026' },
-      { name: 'deskripsi', label: 'Deskripsi', type: 'textarea', full: true }
+      { name: 'deskripsi', label: 'Deskripsi', type: 'textarea', full: true, placeholder: 'Catatan ringkas mengenai isi modul (opsional)' }
     ],
     columns: [
-      { label: 'Judul', render: (r) => `<strong>${esc(r.judul)}</strong>${r.deskripsi ? `<div class="muted small clamp">${esc(r.deskripsi)}</div>` : ''}` },
+      { label: 'Judul Modul', render: (r) => `<strong>${esc(r.judul)}</strong>${r.deskripsi ? `<div class="muted small clamp">${esc(r.deskripsi)}</div>` : ''}` },
       { label: 'Mapel', render: (r) => esc(r.mapel) },
-      { label: 'Kelas', render: (r) => esc(r.kelas) },
-      { label: 'Semester', render: (r) => `${esc(r.semester)}<div class="muted small">${esc(r.tahun_ajaran)}</div>` },
+      { label: 'Kelas', render: (r) => `<span class="badge s-biasa">Kelas ${esc(r.kelas)}</span>` },
+      { label: 'Semester', render: (r) => `<strong>${esc(r.semester)}</strong><div class="muted small">${esc(r.tahun_ajaran)}</div>` },
       { label: 'Pengunggah', render: (r) => esc(r.uploader_nama) },
       { label: 'Diunggah', render: (r) => fmtDate(r.created_at) }
     ],
@@ -41,20 +69,20 @@ const RESOURCES = {
   },
   nilai: {
     title: 'Arsip Nilai', nav: 'Arsip Nilai', icon: 'grade', canCreate: () => true,
-    subtitle: 'Rekap nilai. Guru hanya melihat arsip miliknya sendiri.',
+    subtitle: 'Rekapitulasi nilai siswa. Guru hanya melihat arsip miliknya sendiri.',
     fields: [
-      { name: 'mapel', label: 'Mata Pelajaran', type: 'text', req: true },
+      { name: 'mapel', label: 'Mata Pelajaran', type: 'text', req: true, placeholder: 'Contoh: Bahasa Indonesia' },
       { name: 'kelas', label: 'Kelas', type: 'select', options: KELAS, req: true },
       { name: 'semester', label: 'Semester', type: 'select', options: SEMESTER, req: true },
       { name: 'tahun_ajaran', label: 'Tahun Ajaran', type: 'text', req: true, def: tahunAjaranNow, placeholder: '2025/2026' },
       { name: 'jenis', label: 'Jenis Nilai', type: 'select', options: ['Harian', 'UTS', 'UAS', 'Tugas', 'Praktik', 'Rapor', 'Lainnya'], req: true },
-      { name: 'keterangan', label: 'Keterangan', type: 'textarea', full: true }
+      { name: 'keterangan', label: 'Keterangan', type: 'textarea', full: true, placeholder: 'Keterangan tambahan rekap nilai (opsional)' }
     ],
     columns: [
-      { label: 'Mapel', render: (r) => `<strong>${esc(r.mapel)}</strong>${r.keterangan ? `<div class="muted small clamp">${esc(r.keterangan)}</div>` : ''}` },
-      { label: 'Kelas', render: (r) => esc(r.kelas) },
-      { label: 'Jenis', render: (r) => esc(r.jenis) },
-      { label: 'Semester', render: (r) => `${esc(r.semester)}<div class="muted small">${esc(r.tahun_ajaran)}</div>` },
+      { label: 'Mata Pelajaran', render: (r) => `<strong>${esc(r.mapel)}</strong>${r.keterangan ? `<div class="muted small clamp">${esc(r.keterangan)}</div>` : ''}` },
+      { label: 'Kelas', render: (r) => `<span class="badge s-biasa">Kelas ${esc(r.kelas)}</span>` },
+      { label: 'Jenis', render: (r) => `<span class="badge">${esc(r.jenis)}</span>` },
+      { label: 'Semester', render: (r) => `<strong>${esc(r.semester)}</strong><div class="muted small">${esc(r.tahun_ajaran)}</div>` },
       { label: 'Pengunggah', render: (r) => esc(r.uploader_nama) },
       { label: 'Diunggah', render: (r) => fmtDate(r.created_at) }
     ],
@@ -62,16 +90,16 @@ const RESOURCES = {
   },
   suratmasuk: {
     title: 'Surat Masuk', nav: 'Surat Masuk', icon: 'inbox', canCreate: (u) => u.role === 'admin',
-    subtitle: 'Arsip surat yang diterima sekolah.',
+    subtitle: ' Buku agenda digital dan berkas surat resmi yang diterima sekolah.',
     fields: [
-      { name: 'no_agenda', label: 'No. Agenda', type: 'text' },
-      { name: 'no_surat', label: 'Nomor Surat', type: 'text', req: true },
+      { name: 'no_agenda', label: 'No. Agenda', type: 'text', placeholder: 'Contoh: 012/SM/2026' },
+      { name: 'no_surat', label: 'Nomor Surat', type: 'text', req: true, placeholder: 'Nomor resmi pada surat' },
       { name: 'tanggal_surat', label: 'Tanggal Surat', type: 'date', req: true },
       { name: 'tanggal_terima', label: 'Tanggal Diterima', type: 'date', req: true, def: () => new Date().toISOString().slice(0, 10) },
-      { name: 'pengirim', label: 'Pengirim', type: 'text', req: true, full: true },
-      { name: 'perihal', label: 'Perihal', type: 'text', req: true, full: true },
-      { name: 'sifat', label: 'Sifat', type: 'select', options: SIFAT, req: true },
-      { name: 'keterangan', label: 'Keterangan', type: 'textarea', full: true }
+      { name: 'pengirim', label: 'Instansi / Pengirim', type: 'text', req: true, full: true, placeholder: 'Contoh: Dinas Pendidikan dan Kebudayaan' },
+      { name: 'perihal', label: 'Perihal', type: 'text', req: true, full: true, placeholder: 'Pokok isi surat' },
+      { name: 'sifat', label: 'Sifat Surat', type: 'select', options: SIFAT, req: true },
+      { name: 'keterangan', label: 'Disposisi / Keterangan', type: 'textarea', full: true }
     ],
     columns: [
       { label: 'No. Surat', render: (r) => `<strong>${esc(r.no_surat)}</strong>${r.no_agenda ? `<div class="muted small">Agenda: ${esc(r.no_agenda)}</div>` : ''}` },
@@ -85,13 +113,13 @@ const RESOURCES = {
   },
   suratkeluar: {
     title: 'Surat Keluar', nav: 'Surat Keluar', icon: 'send', canCreate: (u) => u.role === 'admin',
-    subtitle: 'Arsip surat yang dikirim sekolah.',
+    subtitle: 'Arsip surat resmi yang diterbitkan dan dikirimkan oleh sekolah.',
     fields: [
-      { name: 'no_surat', label: 'Nomor Surat', type: 'text', req: true },
+      { name: 'no_surat', label: 'Nomor Surat', type: 'text', req: true, placeholder: 'Contoh: 421.3/SMPN3/...' },
       { name: 'tanggal_surat', label: 'Tanggal Surat', type: 'date', req: true, def: () => new Date().toISOString().slice(0, 10) },
-      { name: 'tujuan', label: 'Tujuan', type: 'text', req: true, full: true },
-      { name: 'perihal', label: 'Perihal', type: 'text', req: true, full: true },
-      { name: 'sifat', label: 'Sifat', type: 'select', options: SIFAT, req: true },
+      { name: 'tujuan', label: 'Tujuan Surat', type: 'text', req: true, full: true, placeholder: 'Penerima atau instansi tujuan' },
+      { name: 'perihal', label: 'Perihal', type: 'text', req: true, full: true, placeholder: 'Pokok isi surat keluar' },
+      { name: 'sifat', label: 'Sifat Surat', type: 'select', options: SIFAT, req: true },
       { name: 'keterangan', label: 'Keterangan', type: 'textarea', full: true }
     ],
     columns: [
@@ -110,15 +138,19 @@ const CHART_KEYS = [['modul', 'Modul'], ['nilai', 'Nilai'], ['suratmasuk', 'Sura
 
 async function renderDashboard(view, user) {
   if (!Api.peek('dashboard.summary')) {
-    view.innerHTML = `<div class="page-head"><div><h1>Dashboard</h1><p class="muted">Selamat datang, ${esc(user.nama)}.</p></div></div>
-      ${UI.sk.stats(6)}`;
+    view.innerHTML = UI.sk.dashboard();
   }
   const d = await Api.call('dashboard.summary', {}, { cache: true });
   const c = d.counts;
+  const isAdmin = user.role === 'admin';
 
   const stat = (key, label, ic, val, sub) => `<a class="stat" href="${key ? '#/' + key : '#/dashboard'}">
       <div class="stat-ic c-${key || 'storage'}">${icon(ic, 22)}</div>
-      <div><div class="stat-num">${val}</div><div class="stat-label">${esc(label)}</div>${sub ? `<div class="muted small">${sub}</div>` : ''}</div></a>`;
+      <div class="stat-body">
+        <div class="stat-num">${val}</div>
+        <div class="stat-label">${esc(label)}</div>
+        ${sub ? `<div class="stat-sub">${esc(sub)}</div>` : ''}
+      </div></a>`;
 
   const max = Math.max(1, ...d.per_bulan.map((m) => CHART_KEYS.reduce((s, [k]) => s + m[k], 0)));
   const chart = d.per_bulan.map((m) => {
@@ -128,30 +160,77 @@ async function renderDashboard(view, user) {
   }).join('');
   const legend = CHART_KEYS.map(([k, l]) => `<span class="legend"><i class="c-${k}"></i>${l}</span>`).join('');
 
-  const recent = d.terbaru.length ? d.terbaru.map((r) => `<li>
-      <a href="#/${r.jenis}"><strong>${esc(r.judul || '(tanpa judul)')}</strong></a>
-      <div class="muted small">${esc(r.label)} &middot; ${esc(r.uploader_nama)} &middot; ${fmtDateTime(r.created_at)}</div></li>`).join('')
-    : '<li class="muted">Belum ada arsip.</li>';
+  const recent = d.terbaru.length ? d.terbaru.map((r) => `<li class="rich-item">
+      <div class="item-ic">${icon(RES_ICONS[r.jenis] || 'file', 18)}</div>
+      <div class="item-body">
+        <a href="#/${r.jenis}">${esc(r.judul || '(tanpa judul)')}</a>
+        <div class="item-meta">
+          <span class="meta-pill">${esc(r.label)}</span>
+          <span>${esc(r.uploader_nama)}</span>
+          <span>&middot;</span>
+          <span>${fmtDateTime(r.created_at)}</span>
+        </div>
+      </div></li>`).join('')
+    : '<li class="muted" style="padding:18px 0;text-align:center">Belum ada arsip yang diunggah.</li>';
 
   let adminBox = '';
-  if (user.role === 'admin') {
-    adminBox = `<section class="card"><h2>Aktivitas Terakhir</h2><ul class="list">${d.aktivitas.length ? d.aktivitas.map((a) => `<li>
-        <strong>${esc(a.username || 'anonim')}</strong> &middot; ${esc(a.aksi)} ${esc(a.target)}
-        <div class="muted small">${fmtDateTime(a.waktu)}${a.detail ? ' &middot; ' + esc(a.detail) : ''}</div></li>`).join('') : '<li class="muted">Belum ada aktivitas.</li>'}</ul></section>`;
+  if (isAdmin) {
+    adminBox = `<section class="card">
+      <div class="card-head">
+        <h2><span class="card-head-dot"></span>Jejak Aktivitas Sistem</h2>
+        <span class="card-sub">Log audit terbaru</span>
+      </div>
+      <ul class="list">${d.aktivitas.length ? d.aktivitas.map((a) => `<li class="rich-item">
+        <div class="item-ic">${icon('clock', 17)}</div>
+        <div class="item-body">
+          <div><strong>${esc(a.username || 'anonim')}</strong> &middot; <span style="color:var(--primary-600);font-weight:600">${esc(a.aksi)}</span> ${esc(a.target)}</div>
+          <div class="item-meta"><span>${fmtDateTime(a.waktu)}</span>${a.detail ? `<span>&middot; ${esc(a.detail)}</span>` : ''}</div>
+        </div></li>`).join('') : '<li class="muted">Belum ada aktivitas tercatat.</li>'}</ul>
+    </section>`;
   }
 
-  view.innerHTML = `<div class="page-head"><div><h1>Dashboard</h1><p class="muted">Selamat datang, ${esc(user.nama)}.</p></div></div>
+  const secondaryQuick = isAdmin
+    ? `<a class="btn glass-outline" href="#/suratmasuk?new=1">${icon('inbox', 17)} Catat Surat Masuk</a>`
+    : `<a class="btn glass-outline" href="#/nilai?new=1">${icon('grade', 17)} Unggah Nilai</a>`;
+
+  view.innerHTML = `
+    <section class="hero-banner">
+      <div class="hero-content">
+        <div class="hero-tag"><i></i><span>${isAdmin ? 'Panel Administrator Sekolah' : 'Portal Guru & Tenaga Pendidik'}</span></div>
+        <h1>${greetingTime()}, ${esc(user.nama)}</h1>
+        <p>Pantau dan kelola dokumen akademik serta persuratan resmi SMP Negeri 3 Suwawa dalam satu pusat arsip digital.</p>
+      </div>
+      <div class="hero-actions">
+        <a class="btn glass-white" href="#/modul?new=1">${icon('plus', 17)} Unggah Modul</a>
+        ${secondaryQuick}
+      </div>
+    </section>
+
     <div class="stats">
       ${stat('modul', 'Arsip Modul', 'book', c.modul)}
       ${stat('nilai', 'Arsip Nilai', 'grade', c.nilai)}
       ${stat('suratmasuk', 'Surat Masuk', 'inbox', c.suratmasuk)}
       ${stat('suratkeluar', 'Surat Keluar', 'send', c.suratkeluar)}
-      ${stat('', 'Ukuran Arsip', 'folder', fmtSize(d.storage_bytes))}
-      ${d.users ? stat('users', 'Pengguna', 'users', d.users.total, `${d.users.admin} admin, ${d.users.guru} guru`) : ''}
+      ${stat('', 'Total Penyimpanan', 'folder', fmtSize(d.storage_bytes))}
+      ${d.users ? stat('users', 'Pengguna Aktif', 'users', d.users.total, `${d.users.admin} admin • ${d.users.guru} guru`) : ''}
     </div>
+
     <div class="grid-2">
-      <section class="card"><h2>Arsip Ditambahkan (6 Bulan)</h2><div class="chart">${chart}</div><div class="legends">${legend}</div></section>
-      <section class="card"><h2>Arsip Terbaru</h2><ul class="list">${recent}</ul></section>
+      <section class="card">
+        <div class="card-head">
+          <h2><span class="card-head-dot"></span>Pertumbuhan Arsip</h2>
+          <span class="card-sub">6 Bulan Terakhir</span>
+        </div>
+        <div class="chart">${chart}</div>
+        <div class="legends">${legend}</div>
+      </section>
+      <section class="card">
+        <div class="card-head">
+          <h2><span class="card-head-dot"></span>Arsip Terbaru</h2>
+          <span class="card-sub">Pembaruan terkini</span>
+        </div>
+        <ul class="list">${recent}</ul>
+      </section>
     </div>
     ${adminBox}`;
 }
@@ -162,29 +241,63 @@ async function renderResource(view, user, key) {
   const state = { q: '', page: 1, pageSize: 10, filters: {} };
   const canCreate = def.canCreate(user);
 
-  view.innerHTML = `<div class="page-head"><div><h1>${esc(def.title)}</h1><p class="muted">${esc(def.subtitle)}</p></div>
-      ${canCreate ? `<button class="btn primary" id="btn-add">${icon('plus')} Tambah</button>` : ''}</div>
+  view.innerHTML = `<div class="page-head">
+      <div class="page-title-group">
+        <div class="page-ic">${icon(def.icon, 22)}</div>
+        <div>
+          <div class="page-title-row">
+            <h1>${esc(def.title)}</h1>
+            <span class="count-pill" id="total-pill" hidden></span>
+          </div>
+          <p class="muted">${esc(def.subtitle)}</p>
+        </div>
+      </div>
+      ${canCreate ? `<button class="btn primary" id="btn-add">${icon('plus', 18)} Tambah ${esc(def.title)}</button>` : ''}
+    </div>
     <section class="card">
       <div class="toolbar">
-        <div class="search">${icon('search')}<input type="search" id="q" placeholder="Cari..." autocomplete="off"></div>
+        <div class="search">${icon('search', 18)}<input type="search" id="q" placeholder="Cari pada ${esc(def.title.toLowerCase())}..." autocomplete="off"></div>
         <div class="filters" id="filters"></div>
+        <button type="button" class="btn sm" id="btn-reset" hidden>${icon('refresh', 14)} Reset</button>
       </div>
       <div id="table-wrap">${Api.peek(key + '.list', state) ? '' : UI.sk.table(6, 6)}</div>
-      <div class="pager" id="pager"></div>
+      <div class="pager" id="pager" hidden></div>
     </section>`;
 
   const wrap = view.querySelector('#table-wrap');
   const pager = view.querySelector('#pager');
+  const totalPill = view.querySelector('#total-pill');
+  const resetBtn = view.querySelector('#btn-reset');
+  const qInput = view.querySelector('#q');
+
+  function syncResetBtn() {
+    const hasFilter = Object.values(state.filters).some(Boolean);
+    resetBtn.hidden = !(state.q || hasFilter);
+  }
+
+  resetBtn.onclick = () => {
+    state.q = '';
+    state.filters = {};
+    state.page = 1;
+    qInput.value = '';
+    view.querySelectorAll('[data-filter]').forEach((s) => { s.value = ''; });
+    syncResetBtn();
+    load();
+  };
 
   async function loadFilters() {
     try {
       const opts = await Api.call(key + '.options', {}, { cache: true });
       view.querySelector('#filters').innerHTML = def.filters.map(([f, label]) => {
         const o = opts[f] || [];
-        return `<select data-filter="${f}" aria-label="${esc(label)}"><option value="">${esc(label)}: Semua</option>${o.map((v) => `<option>${esc(v)}</option>`).join('')}</select>`;
+        const cur = state.filters[f] || '';
+        return `<select data-filter="${f}" aria-label="${esc(label)}"><option value="">${esc(label)}: Semua</option>${o.map((v) => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
       }).join('');
       view.querySelectorAll('[data-filter]').forEach((s) => s.addEventListener('change', () => {
-        state.filters[s.dataset.filter] = s.value; state.page = 1; load();
+        state.filters[s.dataset.filter] = s.value;
+        state.page = 1;
+        syncResetBtn();
+        load();
       }));
     } catch (e) { /* filter opsional */ }
   }
@@ -196,24 +309,38 @@ async function renderResource(view, user, key) {
       const r = await Api.call(key + '.list', state, { cache: true });
       renderTable(r);
     } catch (e) {
-      wrap.innerHTML = `<div class="empty">${esc(e.message)}</div>`; pager.innerHTML = '';
+      wrap.innerHTML = `<div class="empty"><div class="empty-ic">${icon('alert', 26)}</div><p>${esc(e.message)}</p></div>`;
+      pager.hidden = true;
     }
     wrap.classList.remove('dim');
   }
 
   function renderTable(r) {
+    totalPill.textContent = `${r.total} Dokumen`;
+    totalPill.hidden = false;
+
     if (!r.items.length) {
-      wrap.innerHTML = `<div class="empty">${icon('folder', 40)}<p>Tidak ada data${state.q ? ' yang cocok' : ''}.</p></div>`;
-      pager.innerHTML = ''; return;
+      const filtered = state.q || Object.values(state.filters).some(Boolean);
+      wrap.innerHTML = `<div class="empty">
+        <div class="empty-ic">${icon('folder', 26)}</div>
+        <p>${filtered ? 'Tidak ada arsip yang cocok dengan pencarian' : 'Belum ada dokumen pada ' + esc(def.title)}</p>
+        <div class="small">${filtered ? 'Coba gunakan kata kunci lain atau atur ulang filter.' : (canCreate ? 'Klik tombol Tambah di kanan atas untuk mulai mengunggah arsip.' : 'Dokumen yang diunggah akan tampil di halaman ini.')}</div>
+      </div>`;
+      pager.hidden = true;
+      pager.innerHTML = '';
+      return;
     }
-    const head = def.columns.map((c) => `<th>${esc(c.label)}</th>`).join('') + '<th>File</th><th class="right">Aksi</th>';
+
+    const head = def.columns.map((c) => `<th>${esc(c.label)}</th>`).join('') + '<th>Berkas</th><th class="right">Aksi</th>';
     const rows = r.items.map((it) => `<tr>${def.columns.map((c) => `<td>${c.render(it)}</td>`).join('')}
-      <td><div class="small">${esc(it.file_name)}</div><div class="muted small">${fmtSize(it.size)}</div></td>
+      <td>${fileChip(it.file_name, it.size)}</td>
       <td class="right actions">
-        <button class="icon-btn" data-view="${esc(it.id)}" title="Lihat" aria-label="Lihat">${icon('eye')}</button>
-        <button class="icon-btn" data-dl="${esc(it.id)}" title="Unduh" aria-label="Unduh">${icon('download')}</button>
-        ${it.can_write ? `<button class="icon-btn" data-edit="${esc(it.id)}" title="Ubah" aria-label="Ubah">${icon('edit')}</button>
-        <button class="icon-btn danger" data-del="${esc(it.id)}" title="Hapus" aria-label="Hapus">${icon('trash')}</button>` : ''}
+        <div class="act-group">
+          <button class="icon-btn act" data-view="${esc(it.id)}" title="Pratinjau" aria-label="Lihat">${icon('eye', 17)}</button>
+          <button class="icon-btn act" data-dl="${esc(it.id)}" title="Unduh" aria-label="Unduh">${icon('download', 17)}</button>
+          ${it.can_write ? `<button class="icon-btn act" data-edit="${esc(it.id)}" title="Ubah" aria-label="Ubah">${icon('edit', 17)}</button>
+          <button class="icon-btn act danger" data-del="${esc(it.id)}" title="Hapus" aria-label="Hapus">${icon('trash', 17)}</button>` : ''}
+        </div>
       </td></tr>`).join('');
     wrap.innerHTML = `<div class="table-scroll"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 
@@ -225,10 +352,13 @@ async function renderResource(view, user, key) {
 
     const from = (r.page - 1) * r.pageSize + 1;
     const to = Math.min(r.page * r.pageSize, r.total);
-    pager.innerHTML = `<span class="muted small">${from}-${to} dari ${r.total}</span>
-      <div><button class="btn sm" id="prev" ${r.page <= 1 ? 'disabled' : ''}>Sebelumnya</button>
-      <span class="small pg">Hal. ${r.page}/${r.pages}</span>
-      <button class="btn sm" id="next" ${r.page >= r.pages ? 'disabled' : ''}>Berikutnya</button></div>`;
+    pager.hidden = false;
+    pager.innerHTML = `<span class="muted small">Menampilkan <strong>${from}&ndash;${to}</strong> dari <strong>${r.total}</strong> arsip</span>
+      <div class="pager-nav">
+        <button class="btn sm" id="prev" ${r.page <= 1 ? 'disabled' : ''}>Sebelumnya</button>
+        <span class="small pg">Hal. ${r.page} / ${r.pages}</span>
+        <button class="btn sm" id="next" ${r.page >= r.pages ? 'disabled' : ''}>Berikutnya</button>
+      </div>`;
     const prev = pager.querySelector('#prev'), next = pager.querySelector('#next');
     if (prev) prev.onclick = () => { state.page--; load(); };
     if (next) next.onclick = () => { state.page++; load(); };
@@ -236,7 +366,7 @@ async function renderResource(view, user, key) {
 
   async function download(btn, item) {
     btn.disabled = true;
-    toast('Menyiapkan file...');
+    toast('Menyiapkan berkas unduhan...');
     try {
       const f = await Api.call(key + '.download', { id: item.id });
       saveBase64(f.base64, f.mime, f.file_name);
@@ -247,9 +377,8 @@ async function renderResource(view, user, key) {
   async function viewFile(btn, item) {
     btn.disabled = true;
     const office = !/^image\//.test(item.mime) && item.mime !== 'application/pdf';
-    const ld = UI.loading(office ? 'Mengonversi dokumen ke PDF, mohon tunggu beberapa detik...' : 'Membuka file...');
+    const ld = UI.loading(office ? 'Mengonversi dokumen ke PDF, mohon tunggu beberapa detik...' : 'Membuka pratinjau berkas...');
     try {
-      // Word/Excel/PowerPoint dikonversi ke PDF oleh server; file asli tetap privat.
       const f = await Api.call(key + (office ? '.preview' : '.download'), { id: item.id });
       ld.setText('Menampilkan pratinjau...');
       const isImg = /^image\//.test(f.mime);
@@ -258,11 +387,11 @@ async function renderResource(view, user, key) {
       const content = isImg
         ? `<div class="viewer img"><img src="${url}" alt="${esc(item.file_name)}"></div>`
         : mobile
-          ? `<div class="viewer mobile-pdf"><p>Di HP, dokumen paling nyaman dibuka di tab baru agar bisa di-zoom dan di-scroll.</p><a class="btn primary" href="${url}" target="_blank" rel="noopener">Buka di tab baru</a></div>`
+          ? `<div class="viewer mobile-pdf"><p>Pada perangkat seluler, dokumen paling nyaman dibuka di tab baru agar mudah diperbesar dan digulir.</p><a class="btn primary" href="${url}" target="_blank" rel="noopener">Buka di Tab Baru</a></div>`
           : `<iframe class="viewer" src="${url}" title="${esc(item.file_name)}"></iframe>`;
       const m = modal({
         title: item.file_name, xl: true,
-        body: content + `<div class="form-actions"><button class="btn" data-dl2>${icon('download')} Unduh</button><button class="btn primary" data-no>Tutup</button></div>`,
+        body: content + `<div class="form-actions"><button class="btn" data-dl2>${icon('download')} Unduh Berkas Asli</button><button class="btn primary" data-no>Tutup</button></div>`,
         onClose: () => setTimeout(() => URL.revokeObjectURL(url), mobile ? 120000 : 0)
       });
       m.el.querySelector('[data-no]').onclick = m.close;
@@ -282,10 +411,10 @@ async function renderResource(view, user, key) {
   }
 
   async function remove(item) {
-    if (!(await confirmBox('Hapus arsip ini beserta filenya? Tindakan ini tidak dapat dibatalkan.'))) return;
+    if (!(await confirmBox('Hapus arsip ini beserta berkasnya dari penyimpanan? Tindakan ini tidak dapat dibatalkan.'))) return;
     try {
       await Api.call(key + '.delete', { id: item.id });
-      toast('Arsip dihapus.', 'success');
+      toast('Arsip berhasil dihapus.', 'success');
       loadFilters(); load();
     } catch (e) { toast(e.message, 'error'); }
   }
@@ -296,9 +425,9 @@ async function renderResource(view, user, key) {
       const val = editing ? item[f.name] : (f.def ? f.def() : '');
       let input;
       if (f.type === 'select') {
-        input = `<select name="${f.name}" ${f.req ? 'required' : ''}><option value="">Pilih...</option>${f.options.map((o) => `<option ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+        input = `<select name="${f.name}" ${f.req ? 'required' : ''}><option value="">Pilih ${esc(f.label)}...</option>${f.options.map((o) => `<option ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
       } else if (f.type === 'textarea') {
-        input = `<textarea name="${f.name}" rows="3" maxlength="2000">${esc(val)}</textarea>`;
+        input = `<textarea name="${f.name}" rows="3" maxlength="2000" ${f.placeholder ? `placeholder="${esc(f.placeholder)}"` : ''}>${esc(val)}</textarea>`;
       } else {
         input = `<input type="${f.type}" name="${f.name}" value="${esc(val)}" ${f.req ? 'required' : ''} ${f.placeholder ? `placeholder="${esc(f.placeholder)}"` : ''}>`;
       }
@@ -308,15 +437,42 @@ async function renderResource(view, user, key) {
     const m = modal({
       title: (editing ? 'Ubah ' : 'Tambah ') + def.title, wide: true,
       body: `<form id="f" novalidate><div class="form-grid">${fieldHtml}
-        <label class="field full"><span>File ${editing ? '(kosongkan bila tidak diganti)' : '<b class="req">*</b>'}</span>
-          <input type="file" name="file" accept="${ACCEPT}">
-          <small class="muted">${editing ? 'Saat ini: ' + esc(item.file_name) + '. ' : ''}PDF, Word, Excel, PowerPoint, JPG, PNG. Maks 8 MB.</small></label>
+        <div class="field full">
+          <span>Berkas Dokumen ${editing ? '(kosongkan bila tidak diganti)' : '<b class="req">*</b>'}</span>
+          <div class="file-drop" id="dropzone">
+            <input type="file" name="file" id="file-in" accept="${ACCEPT}">
+            <div class="file-drop-ic">${icon('upload', 20)}</div>
+            <div class="file-drop-title" id="drop-title"><b>Pilih berkas</b> atau seret dokumen ke sini</div>
+            <div class="file-drop-sub" id="drop-sub">${editing ? 'Berkas saat ini: ' + esc(item.file_name) + ' • ' : ''}PDF, Word, Excel, PowerPoint, JPG, PNG (Maks. 8 MB)</div>
+          </div>
+        </div>
         </div><div class="form-error" id="ferr" hidden></div>
         <div class="form-actions"><button type="button" class="btn" data-close2>Batal</button>
-        <button class="btn primary" type="submit">Simpan</button></div></form>`
+        <button class="btn primary" type="submit">${editing ? 'Simpan Perubahan' : 'Simpan Arsip'}</button></div></form>`
     });
     const form = m.el.querySelector('#f');
     const errBox = m.el.querySelector('#ferr');
+    const drop = m.el.querySelector('#dropzone');
+    const fileIn = m.el.querySelector('#file-in');
+    const dropTitle = m.el.querySelector('#drop-title');
+    const dropSub = m.el.querySelector('#drop-sub');
+
+    const updateDrop = () => {
+      const f = fileIn.files[0];
+      if (f) {
+        drop.classList.add('has-file');
+        dropTitle.textContent = f.name;
+        dropSub.textContent = `Ukuran berkas: ${fmtSize(f.size)} • Klik untuk mengganti`;
+      } else {
+        drop.classList.remove('has-file');
+        dropTitle.innerHTML = '<b>Pilih berkas</b> atau seret dokumen ke sini';
+        dropSub.textContent = (editing ? 'Berkas saat ini: ' + item.file_name + ' • ' : '') + 'PDF, Word, Excel, PowerPoint, JPG, PNG (Maks. 8 MB)';
+      }
+    };
+    fileIn.addEventListener('change', updateDrop);
+    ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.add('dragover')));
+    ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('dragover')));
+
     m.el.querySelector('[data-close2]').onclick = m.close;
     const showErr = (t) => { errBox.textContent = t; errBox.hidden = false; };
 
@@ -331,8 +487,8 @@ async function renderResource(view, user, key) {
       }
       if (data.tahun_ajaran !== undefined && !/^\d{4}\/\d{4}$/.test(data.tahun_ajaran)) return showErr('Format Tahun Ajaran: 2025/2026');
       const file = form.elements.file.files[0];
-      if (!editing && !file) return showErr('File wajib diunggah.');
-      if (file && file.size > MAX_FILE) return showErr('Ukuran file maksimal 8 MB.');
+      if (!editing && !file) return showErr('Berkas dokumen wajib diunggah.');
+      if (file && file.size > MAX_FILE) return showErr('Ukuran berkas maksimal 8 MB.');
 
       const btn = form.querySelector('button[type=submit]');
       setBusy(btn, true, file ? 'Mengunggah...' : 'Menyimpan...');
@@ -341,7 +497,7 @@ async function renderResource(view, user, key) {
         if (editing) data.id = item.id;
         await Api.call(key + (editing ? '.update' : '.create'), data);
         m.close();
-        toast(editing ? 'Arsip diperbarui.' : 'Arsip ditambahkan.', 'success');
+        toast(editing ? 'Arsip berhasil diperbarui.' : 'Arsip baru berhasil ditambahkan.', 'success');
         loadFilters(); load();
       } catch (e) {
         showErr(e.message); setBusy(btn, false);
@@ -349,31 +505,83 @@ async function renderResource(view, user, key) {
     });
   }
 
-  view.querySelector('#q').addEventListener('input', debounce((e) => { state.q = e.target.value.trim(); state.page = 1; load(); }));
+  qInput.addEventListener('input', debounce((e) => {
+    state.q = e.target.value.trim();
+    state.page = 1;
+    syncResetBtn();
+    load();
+  }));
   const add = view.querySelector('#btn-add');
   if (add) add.onclick = () => openForm(null);
+
+  if (canCreate && location.hash.includes('?new=1')) {
+    history.replaceState(null, '', '#/' + key);
+    setTimeout(() => openForm(null), 40);
+  }
+
   loadFilters();
   await load();
 }
 
 /* ---------- Pengguna (admin) ---------- */
 async function renderUsers(view, user) {
-  view.innerHTML = `<div class="page-head"><div><h1>Pengguna</h1><p class="muted">Kelola akun admin dan guru.</p></div>
-    <button class="btn primary" id="btn-add">${icon('plus')} Tambah Pengguna</button></div>
-    <section class="card"><div id="table-wrap">${Api.peek('users.list') ? '' : UI.sk.table(6, 6)}</div></section>`;
+  view.innerHTML = `<div class="page-head">
+      <div class="page-title-group">
+        <div class="page-ic">${icon('users', 22)}</div>
+        <div>
+          <div class="page-title-row">
+            <h1>Manajemen Pengguna</h1>
+            <span class="count-pill" id="user-count" hidden></span>
+          </div>
+          <p class="muted">Kelola akun administrator, guru, dan hak akses portal arsip sekolah.</p>
+        </div>
+      </div>
+      <button class="btn primary" id="btn-add">${icon('plus', 18)} Tambah Pengguna</button>
+    </div>
+    <section class="card">
+      <div class="toolbar">
+        <div class="search">${icon('search', 18)}<input type="search" id="user-q" placeholder="Cari nama, username, atau NIP..." autocomplete="off"></div>
+      </div>
+      <div id="table-wrap">${Api.peek('users.list') ? '' : UI.sk.table(6, 6)}</div>
+    </section>`;
   const wrap = view.querySelector('#table-wrap');
+  const countPill = view.querySelector('#user-count');
+  const qIn = view.querySelector('#user-q');
+  let allUsers = [];
 
-  async function load() {
-    const list = await Api.call('users.list', {}, { cache: true });
+  function draw() {
+    const q = qIn.value.trim().toLowerCase();
+    const list = q ? allUsers.filter((u) =>
+      [u.nama, u.username, u.nip, u.role].some((v) => String(v || '').toLowerCase().includes(q))
+    ) : allUsers;
+
+    countPill.textContent = `${allUsers.length} Akun`;
+    countPill.hidden = false;
+
+    if (!list.length) {
+      wrap.innerHTML = `<div class="empty"><div class="empty-ic">${icon('users', 26)}</div><p>Tidak ada pengguna yang cocok.</p></div>`;
+      return;
+    }
+
     const byId = Object.fromEntries(list.map((u) => [u.id, u]));
-    wrap.innerHTML = `<div class="table-scroll"><table><thead><tr><th>Nama</th><th>Username</th><th>NIP</th><th>Role</th><th>Status</th><th class="right">Aksi</th></tr></thead><tbody>
-      ${list.map((u) => `<tr><td><strong>${esc(u.nama)}</strong></td><td>${esc(u.username)}</td><td>${esc(u.nip || '-')}</td>
+    wrap.innerHTML = `<div class="table-scroll"><table><thead><tr><th>Nama Pengguna</th><th>Username</th><th>NIP</th><th>Peran</th><th>Status</th><th class="right">Aksi</th></tr></thead><tbody>
+      ${list.map((u) => `<tr>
+        <td>
+          <div style="display:flex;align-items:center;gap:11px">
+            <span class="avatar" style="width:34px;height:34px;font-size:.8rem">${esc(initials(u.nama))}</span>
+            <strong>${esc(u.nama)}</strong>
+          </div>
+        </td>
+        <td><code>${esc(u.username)}</code></td>
+        <td>${esc(u.nip || '-')}</td>
         <td><span class="badge r-${esc(u.role)}">${u.role === 'admin' ? 'Admin' : 'Guru'}</span></td>
         <td>${u.aktif ? '<span class="badge s-aktif">Aktif</span>' : '<span class="badge s-nonaktif">Nonaktif</span>'}</td>
         <td class="right actions">
-          <button class="icon-btn" data-edit="${esc(u.id)}" title="Ubah" aria-label="Ubah">${icon('edit')}</button>
-          <button class="icon-btn" data-reset="${esc(u.id)}" title="Reset password" aria-label="Reset password">${icon('key')}</button>
-          ${u.id !== user.id ? `<button class="icon-btn danger" data-del="${esc(u.id)}" title="Hapus" aria-label="Hapus">${icon('trash')}</button>` : ''}
+          <div class="act-group">
+            <button class="icon-btn act" data-edit="${esc(u.id)}" title="Ubah" aria-label="Ubah">${icon('edit', 17)}</button>
+            <button class="icon-btn act" data-reset="${esc(u.id)}" title="Reset password" aria-label="Reset password">${icon('key', 17)}</button>
+            ${u.id !== user.id ? `<button class="icon-btn act danger" data-del="${esc(u.id)}" title="Hapus" aria-label="Hapus">${icon('trash', 17)}</button>` : ''}
+          </div>
         </td></tr>`).join('')}</tbody></table></div>`;
     wrap.querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => form(byId[b.dataset.edit]));
     wrap.querySelectorAll('[data-reset]').forEach((b) => b.onclick = () => resetPw(byId[b.dataset.reset]));
@@ -384,21 +592,28 @@ async function renderUsers(view, user) {
     });
   }
 
+  async function load() {
+    allUsers = await Api.call('users.list', {}, { cache: true });
+    draw();
+  }
+
+  qIn.addEventListener('input', draw);
+
   function form(u) {
     const editing = !!u;
     const self = editing && u.id === user.id;
     const m = modal({
-      title: editing ? 'Ubah Pengguna' : 'Tambah Pengguna',
+      title: editing ? 'Ubah Pengguna' : 'Tambah Pengguna Baru',
       body: `<form id="f" novalidate><div class="form-grid">
-        <label class="field full"><span>Nama Lengkap <b class="req">*</b></span><input name="nama" value="${esc(editing ? u.nama : '')}" required></label>
+        <label class="field full"><span>Nama Lengkap <b class="req">*</b></span><input name="nama" value="${esc(editing ? u.nama : '')}" placeholder="Nama lengkap beserta gelar" required></label>
         <label class="field"><span>Username <b class="req">*</b></span><input name="username" value="${esc(editing ? u.username : '')}" autocomplete="off" required></label>
-        <label class="field"><span>NIP</span><input name="nip" value="${esc(editing ? u.nip : '')}"></label>
-        <label class="field"><span>Role <b class="req">*</b></span><select name="role" ${self ? 'disabled' : ''}>
+        <label class="field"><span>NIP</span><input name="nip" value="${esc(editing ? u.nip : '')}" placeholder="Opsional"></label>
+        <label class="field"><span>Peran <b class="req">*</b></span><select name="role" ${self ? 'disabled' : ''}>
           <option value="guru" ${editing && u.role === 'guru' ? 'selected' : ''}>Guru / Pihak Sekolah</option>
           <option value="admin" ${editing && u.role === 'admin' ? 'selected' : ''}>Admin</option></select></label>
-        ${editing ? `<label class="field"><span>Status</span><select name="aktif" ${self ? 'disabled' : ''}>
+        ${editing ? `<label class="field"><span>Status Akun</span><select name="aktif" ${self ? 'disabled' : ''}>
           <option value="1" ${u.aktif ? 'selected' : ''}>Aktif</option><option value="0" ${!u.aktif ? 'selected' : ''}>Nonaktif</option></select></label>`
-          : `<label class="field"><span>Password <b class="req">*</b></span><input type="password" name="password" autocomplete="new-password" required><small class="muted">Min 8 karakter, huruf dan angka.</small></label>`}
+          : `<label class="field"><span>Password Awal <b class="req">*</b></span><input type="password" name="password" autocomplete="new-password" required><small class="muted">Min. 8 karakter, kombinasi huruf dan angka.</small></label>`}
         </div><div class="form-error" id="ferr" hidden></div>
         <div class="form-actions"><button type="button" class="btn" data-close2>Batal</button><button class="btn primary" type="submit">Simpan</button></div></form>`
     });
@@ -418,7 +633,7 @@ async function renderUsers(view, user) {
         } else {
           await Api.call('users.create', { nama: g('nama'), username: g('username'), nip: g('nip'), role: g('role'), password: f.elements.password.value });
         }
-        m.close(); toast('Pengguna disimpan.', 'success'); load();
+        m.close(); toast('Data pengguna berhasil disimpan.', 'success'); load();
       } catch (e) { err.textContent = e.message; err.hidden = false; setBusy(btn, false); }
     });
   }
@@ -427,16 +642,16 @@ async function renderUsers(view, user) {
     const m = modal({
       title: 'Reset Password: ' + u.nama,
       body: `<form id="f" novalidate><label class="field"><span>Password Baru <b class="req">*</b></span>
-        <input type="password" name="pw" autocomplete="new-password" required><small class="muted">Min 8 karakter, huruf dan angka.</small></label>
+        <input type="password" name="pw" autocomplete="new-password" required><small class="muted">Min. 8 karakter, kombinasi huruf dan angka.</small></label>
         <div class="form-error" id="ferr" hidden></div>
-        <div class="form-actions"><button type="button" class="btn" data-close2>Batal</button><button class="btn primary" type="submit">Reset</button></div></form>`
+        <div class="form-actions"><button type="button" class="btn" data-close2>Batal</button><button class="btn primary" type="submit">Reset Password</button></div></form>`
     });
     const f = m.el.querySelector('#f'), err = m.el.querySelector('#ferr');
     m.el.querySelector('[data-close2]').onclick = m.close;
     f.addEventListener('submit', async (ev) => {
       ev.preventDefault(); err.hidden = true;
       const btn = f.querySelector('button[type=submit]'); setBusy(btn, true);
-      try { await Api.call('users.resetPassword', { id: u.id, new_password: f.elements.pw.value }); m.close(); toast('Password direset.', 'success'); }
+      try { await Api.call('users.resetPassword', { id: u.id, new_password: f.elements.pw.value }); m.close(); toast('Password berhasil direset.', 'success'); }
       catch (e) { err.textContent = e.message; err.hidden = false; setBusy(btn, false); }
     });
   }
@@ -448,13 +663,13 @@ async function renderUsers(view, user) {
 /* ---------- Ganti password sendiri ---------- */
 function openChangePassword() {
   const m = modal({
-    title: 'Ganti Password',
+    title: 'Ganti Password Akun',
     body: `<form id="f" novalidate>
-      <label class="field"><span>Password Lama</span><input type="password" name="old" autocomplete="current-password" required></label>
-      <label class="field"><span>Password Baru</span><input type="password" name="nw" autocomplete="new-password" required><small class="muted">Min 8 karakter, huruf dan angka.</small></label>
-      <label class="field"><span>Ulangi Password Baru</span><input type="password" name="nw2" autocomplete="new-password" required></label>
+      <label class="field"><span>Password Saat Ini</span><input type="password" name="old" autocomplete="current-password" required></label>
+      <label class="field"><span>Password Baru</span><input type="password" name="nw" autocomplete="new-password" required><small class="muted">Min. 8 karakter, kombinasi huruf dan angka.</small></label>
+      <label class="field"><span>Konfirmasi Password Baru</span><input type="password" name="nw2" autocomplete="new-password" required></label>
       <div class="form-error" id="ferr" hidden></div>
-      <div class="form-actions"><button type="button" class="btn" data-close2>Batal</button><button class="btn primary" type="submit">Simpan</button></div></form>`
+      <div class="form-actions"><button type="button" class="btn" data-close2>Batal</button><button class="btn primary" type="submit">Simpan Password</button></div></form>`
   });
   const f = m.el.querySelector('#f'), err = m.el.querySelector('#ferr');
   m.el.querySelector('[data-close2]').onclick = m.close;
@@ -464,11 +679,10 @@ function openChangePassword() {
     const btn = f.querySelector('button[type=submit]'); setBusy(btn, true);
     try {
       await Api.call('auth.changePassword', { old_password: f.elements.old.value, new_password: f.elements.nw.value });
-      m.close(); toast('Password berhasil diganti.', 'success');
+      m.close(); toast('Password berhasil diperbarui.', 'success');
     } catch (e) { err.textContent = e.message; err.hidden = false; setBusy(btn, false); }
   });
 }
-
 
 /* ---------- Profil Saya ---------- */
 async function openProfile() {
@@ -478,14 +692,14 @@ async function openProfile() {
   const m = modal({
     title: 'Profil Saya',
     body: `<div class="profile-head"><div class="avatar xl">${esc(initials(me.nama))}</div>
-        <div><strong>${esc(me.nama)}</strong><div class="muted">${me.role === 'admin' ? 'Admin' : 'Guru / Pihak Sekolah'}</div></div></div>
+        <div><strong>${esc(me.nama)}</strong><div class="muted">${me.role === 'admin' ? 'Administrator Sekolah' : 'Guru / Pihak Sekolah'}</div></div></div>
       <dl class="kvs">
         ${row('Nama Lengkap', esc(me.nama))}
         ${row('Username', esc(me.username))}
         ${row('NIP', esc(me.nip || '-'))}
-        ${row('Role', me.role === 'admin' ? 'Admin' : 'Guru / Pihak Sekolah')}
-        ${row('Terakhir Login', fmtDateTime(me.last_login))}
-        ${row('Akun Dibuat', fmtDateTime(me.created_at))}
+        ${row('Peran Akses', me.role === 'admin' ? 'Admin' : 'Guru / Pihak Sekolah')}
+        ${row('Terakhir Masuk', fmtDateTime(me.last_login))}
+        ${row('Terdaftar Sejak', fmtDateTime(me.created_at))}
       </dl>
       <div class="form-actions"><button class="btn" data-close2>Tutup</button>
         <button class="btn primary" data-edit>${icon('edit')} Edit Profil</button></div>`
@@ -496,11 +710,11 @@ async function openProfile() {
 
 function openEditProfile(me) {
   const m = modal({
-    title: 'Edit Profil',
+    title: 'Edit Informasi Profil',
     body: `<form id="f" novalidate>
       <label class="field"><span>Nama Lengkap <b class="req">*</b></span><input name="nama" value="${esc(me.nama)}" maxlength="100" required></label>
       <label class="field"><span>NIP</span><input name="nip" value="${esc(me.nip)}" maxlength="30"></label>
-      <label class="field"><span>Username <b class="req">*</b></span><input name="username" value="${esc(me.username)}" autocomplete="off" required><small class="muted">Role hanya dapat diubah oleh admin.</small></label>
+      <label class="field"><span>Username <b class="req">*</b></span><input name="username" value="${esc(me.username)}" autocomplete="off" required><small class="muted">Peran akses hanya dapat diubah oleh administrator.</small></label>
       <div class="form-error" id="ferr" hidden></div>
       <div class="form-actions between"><button type="button" class="btn ghost-link" data-pass>${icon('key')} Ganti Password</button>
         <span><button type="button" class="btn" data-close2>Batal</button> <button class="btn primary" type="submit">Simpan</button></span></div></form>`
@@ -518,7 +732,7 @@ function openEditProfile(me) {
     try {
       const u = await Api.call('auth.updateProfile', { nama, username, nip: f.elements.nip.value.trim() });
       applyUser(u);
-      m.close(); toast('Profil diperbarui.', 'success'); openProfile();
+      m.close(); toast('Profil berhasil diperbarui.', 'success'); openProfile();
     } catch (e) { err.textContent = e.message; err.hidden = false; setBusy(btn, false); }
   });
 }
