@@ -30,6 +30,12 @@ const Api = (() => {
       }
       return;
     }
+    if (action === 'settings.updateKepsek') {
+      for (const k of cache.keys()) {
+        if (k.startsWith('settings.') || k.startsWith('dashboard.')) cache.delete(k);
+      }
+      return;
+    }
     const [res, act] = action.split('.');
     if (!['create', 'update', 'delete', 'resetPassword'].includes(act)) return;
     for (const k of cache.keys()) {
@@ -83,7 +89,10 @@ const Api = (() => {
       ['suratkeluar.list', defList, 'Memuat Surat Keluar...'],
       ['suratkeluar.options', {}, 'Menyiapkan filter Surat Keluar...']
     ];
-    if (user && user.role === 'admin') tasks.push(['users.list', {}, 'Memuat data pengguna...']);
+    if (user && user.role === 'admin') {
+      tasks.push(['users.list', {}, 'Memuat data pengguna...']);
+      tasks.push(['settings.kepsek', {}, 'Memuat data Kepala Sekolah...']);
+    }
     let done = 0;
     await Promise.allSettled(tasks.map(([act, d, label]) =>
       call(act, d, { cache: true }).catch(() => null).finally(() => {

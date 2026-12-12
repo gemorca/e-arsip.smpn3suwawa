@@ -142,6 +142,7 @@ var RESOURCES = {
 function buildSchemas_() {
   var schemas = {
     Users: ['id', 'username', 'nama', 'nip', 'role', 'aktif', 'password_hash', 'salt', 'created_at', 'last_login', 'foto'],
+    Settings: ['id', 'value', 'updated_at'],
     Log: ['id', 'waktu', 'user_id', 'username', 'aksi', 'target', 'detail']
   };
   Object.keys(RESOURCES).forEach(function (key) {
@@ -223,9 +224,17 @@ function validateFields_(fields, data, partial) {
 
 var Db = {
   sheet: function (name) {
-    var s = SpreadsheetApp.openById(prop_('SPREADSHEET_ID')).getSheetByName(name);
-    if (!s) throw new AppError('SERVER', 'Sheet tidak ditemukan: ' + name);
+    var ss = SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
+    var s = ss.getSheetByName(name);
     var cols = SCHEMAS[name];
+    if (!s && cols) {
+      s = ss.insertSheet(name);
+      s.getRange(1, 1, s.getMaxRows(), cols.length).setNumberFormat('@');
+      s.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold').setBackground('#e8f0fe');
+      s.setFrozenRows(1);
+      return s;
+    }
+    if (!s) throw new AppError('SERVER', 'Sheet tidak ditemukan: ' + name);
     if (cols && s.getLastRow() >= 1) {
       var head = s.getRange(1, 1, 1, Math.max(s.getLastColumn(), cols.length)).getValues()[0];
       for (var i = 0; i < cols.length; i++) {
@@ -494,6 +503,66 @@ var Auth = {
     Db.update('Users', user.id, { salt: salt, password_hash: Auth.hash(data.new_password, salt) });
     Audit.log(user, 'ganti_password', 'Users', user.id);
     return { changed: true };
+  }
+};
+
+// ==================== SETTINGS (KEPALA SEKOLAH) ====================
+/**
+ * Settings.gs - data pengaturan sekolah (Kepala Sekolah, tanpa akun login).
+ */
+
+var Settings = {
+  getKepsek: function () {
+    var row = Db.findById('Settings', 'kepsek');
+    var d = {};
+    if (row && row.value) {
+      try { d = JSON.parse(row.value) || {}; } catch (e) { d = {}; }
+    }
+    return {
+      nama: str_(d.nama),
+      nip: str_(d.nip),
+      pangkat: str_(d.pangkat),
+      periode: str_(d.periode),
+      foto: str_(d.foto),
+      updated_at: row ? row.updated_at : ''
+    };
+  },
+
+  updateKepsek: function (admin, data) {
+    var cur = Settings.getKepsek();
+    var nama = str_(data.nama);
+    if (!nama || nama.length > 120) throw new AppError('VALIDATION', 'Nama Kepala Sekolah wajib diisi (maks 120 karakter).');
+    var nip = str_(data.nip);
+    if (nip.length > 35) throw new AppError('VALIDATION', 'NIP maksimal 35 karakter.');
+    var pangkat = str_(data.pangkat);
+    if (pangkat.length > 80) throw new AppError('VALIDATION', 'Pangkat/Golongan maksimal 80 karakter.');
+    var periode = str_(data.periode);
+    if (periode.length > 50) throw new AppError('VALIDATION', 'Periode menjabat maksimal 50 karakter.');
+
+    var foto = cur.foto;
+    if (data.foto !== undefined) {
+      foto = str_(data.foto);
+      if (foto) {
+        if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(foto)) {
+          throw new AppError('VALIDATION', 'Format foto Kepala Sekolah tidak valid.');
+        }
+        if (foto.length > APP.MAX_FOTO_CHARS) {
+          throw new AppError('VALIDATION', 'Ukuran foto Kepala Sekolah terlalu besar.');
+        }
+      }
+    }
+
+    var valObj = { nama: nama, nip: nip, pangkat: pangkat, periode: periode, foto: foto };
+    var now = nowIso_();
+    var existing = Db.findById('Settings', 'kepsek');
+    if (existing) {
+      Db.update('Settings', 'kepsek', { value: JSON.stringify(valObj), updated_at: now });
+    } else {
+      Db.insert('Settings', { id: 'kepsek', value: JSON.stringify(valObj), updated_at: now });
+    }
+    Audit.log(admin, 'ubah_kepsek', 'Settings', nama);
+    valObj.updated_at = now;
+    return valObj;
   }
 };
 
@@ -767,7 +836,8 @@ var Dashboard = {
       counts: counts,
       storage_bytes: storage,
       per_bulan: months.map(function (m) { return perMonth[m]; }),
-      terbaru: recent.slice(0, 8)
+      terbaru: recent.slice(0, 8),
+      kepsek: Settings.getKepsek()
     };
 
     if (user.role === ROLES.ADMIN) {
@@ -841,6 +911,9 @@ function getRoutes_() {
     'auth.changePassword': { handler: function (u, d) { return Auth.changePassword(u, d); } },
 
     'dashboard.summary': { handler: function (u) { return Dashboard.summary(u); } },
+
+    'settings.kepsek': { handler: function () { return Settings.getKepsek(); } },
+    'settings.updateKepsek': { roles: admin, handler: function (u, d) { return Settings.updateKepsek(u, d); } },
 
     'users.list': { roles: admin, handler: function () { return Users.list(); } },
     'users.create': { roles: admin, handler: function (u, d) { return Users.create(u, d); } },

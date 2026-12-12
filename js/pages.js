@@ -193,6 +193,30 @@ async function renderDashboard(view, user) {
     ? `<a class="btn glass-outline" href="#/suratmasuk?new=1">${icon('inbox', 17)} Catat Surat Masuk</a>`
     : `<a class="btn glass-outline" href="#/nilai?new=1">${icon('grade', 17)} Unggah Nilai</a>`;
 
+  const ks = d.kepsek && d.kepsek.nama ? d.kepsek : null;
+  const kepsekBar = ks
+    ? `<div class="kepsek-strip">
+        <div class="kepsek-strip-left">
+          <span class="avatar ${validFotoUrl(ks.foto) ? 'has-photo' : ''}">${avatarInnerHtml(ks)}</span>
+          <div class="kepsek-strip-info">
+            <span class="kepsek-tag">${icon('award', 13)} Kepala Sekolah</span>
+            <strong>${esc(ks.nama)}</strong>
+            <small>${[ks.nip ? 'NIP. ' + ks.nip : '', ks.pangkat || '', ks.periode ? 'Periode ' + ks.periode : ''].filter(Boolean).map(esc).join(' • ') || 'SMP Negeri 3 Suwawa'}</small>
+          </div>
+        </div>
+        ${isAdmin ? `<a class="btn sm" href="#/users">${icon('edit', 14)} Kelola</a>` : ''}
+      </div>`
+    : (isAdmin ? `<div class="kepsek-strip empty-strip">
+        <div class="kepsek-strip-left">
+          <span class="kepsek-ic">${icon('award', 19)}</span>
+          <div class="kepsek-strip-info">
+            <strong>Data Kepala Sekolah belum diatur</strong>
+            <small>Tambahkan informasi Kepala Sekolah (tanpa perlu akun login) untuk identitas pimpinan sekolah.</small>
+          </div>
+        </div>
+        <a class="btn sm primary" href="#/users">${icon('plus', 14)} Atur Kepala Sekolah</a>
+      </div>` : '');
+
   view.innerHTML = `
     <section class="hero-banner">
       <div class="hero-content">
@@ -205,6 +229,8 @@ async function renderDashboard(view, user) {
         ${secondaryQuick}
       </div>
     </section>
+
+    ${kepsekBar}
 
     <div class="stats">
       ${stat('modul', 'Arsip Modul', 'book', c.modul)}
@@ -533,11 +559,19 @@ async function renderUsers(view, user) {
             <h1>Manajemen Pengguna</h1>
             <span class="count-pill" id="user-count" hidden></span>
           </div>
-          <p class="muted">Kelola akun administrator, guru, dan hak akses portal arsip sekolah.</p>
+          <p class="muted">Kelola data Kepala Sekolah, akun administrator, guru, dan hak akses portal arsip.</p>
         </div>
       </div>
       <button class="btn primary" id="btn-add">${icon('plus', 18)} Tambah Pengguna</button>
     </div>
+
+    <section class="card kepsek-card" id="kepsek-box">
+      <div class="kepsek-card-inner">
+        <div class="sk sk-ic" style="border-radius:50%;width:60px;height:60px"></div>
+        <div class="sk-lines"><div class="sk sk-line" style="width:180px;height:18px"></div><div class="sk sk-line" style="width:260px"></div></div>
+      </div>
+    </section>
+
     <section class="card">
       <div class="toolbar">
         <div class="search">${icon('search', 18)}<input type="search" id="user-q" placeholder="Cari nama, username, atau NIP..." autocomplete="off"></div>
@@ -545,9 +579,160 @@ async function renderUsers(view, user) {
       <div id="table-wrap">${Api.peek('users.list') ? '' : UI.sk.table(6, 6)}</div>
     </section>`;
   const wrap = view.querySelector('#table-wrap');
+  const kepsekBox = view.querySelector('#kepsek-box');
   const countPill = view.querySelector('#user-count');
   const qIn = view.querySelector('#user-q');
   let allUsers = [];
+  let kepsek = { nama: '', nip: '', pangkat: '', periode: '', foto: '' };
+
+  function drawKepsek() {
+    const filled = !!kepsek.nama;
+    const hasPhoto = filled && !!validFotoUrl(kepsek.foto);
+    const meta = [
+      kepsek.nip ? `<span><strong>NIP:</strong> ${esc(kepsek.nip)}</span>` : '',
+      kepsek.pangkat ? `<span><strong>Pangkat/Gol:</strong> ${esc(kepsek.pangkat)}</span>` : '',
+      kepsek.periode ? `<span><strong>Periode:</strong> ${esc(kepsek.periode)}</span>` : ''
+    ].filter(Boolean).join('<span class="dot">&bull;</span>');
+
+    kepsekBox.innerHTML = `<div class="kepsek-card-inner">
+      <div class="kepsek-left">
+        ${filled
+          ? `<div class="avatar xl ${hasPhoto ? 'has-photo' : ''}">${avatarInnerHtml(kepsek)}</div>`
+          : `<div class="kepsek-placeholder">${icon('award', 26)}</div>`}
+        <div class="kepsek-body">
+          <div class="kepsek-badges">
+            <span class="badge r-kepsek">${icon('award', 13)} Kepala Sekolah</span>
+            <span class="badge s-nologin">Data Pejabat • Tanpa Login</span>
+          </div>
+          ${filled
+            ? `<h3 class="kepsek-name">${esc(kepsek.nama)}</h3>
+               <div class="kepsek-meta">${meta || '<span class="muted">NIP / Pangkat belum diisi</span>'}</div>`
+            : `<h3 class="kepsek-name muted">Belum ada data Kepala Sekolah</h3>
+               <div class="kepsek-meta"><span class="muted">Simpan nama, NIP, pangkat, periode jabatan, dan foto Kepala Sekolah sebagai informasi resmi sekolah.</span></div>`}
+        </div>
+      </div>
+      <div class="kepsek-actions">
+        <button type="button" class="btn ${filled ? '' : 'primary'}" id="btn-edit-kepsek">
+          ${icon(filled ? 'edit' : 'plus', 16)} ${filled ? 'Ubah Data Kepsek' : 'Atur Kepala Sekolah'}
+        </button>
+      </div>
+    </div>`;
+    kepsekBox.querySelector('#btn-edit-kepsek').onclick = () => openKepsekForm();
+  }
+
+  async function loadKepsek() {
+    try {
+      kepsek = await Api.call('settings.kepsek', {}, { cache: true });
+    } catch (e) { /* biarkan default bila backend belum di-redeploy */ }
+    drawKepsek();
+  }
+
+  function openKepsekForm() {
+    let fotoVal = validFotoUrl(kepsek.foto);
+    let fotoChanged = false;
+
+    const m = modal({
+      title: 'Data Kepala Sekolah (Tanpa Akun Login)',
+      wide: true,
+      body: `<form id="f-ks" novalidate>
+        <div class="photo-picker">
+          <div class="avatar xl ${fotoVal ? 'has-photo' : ''}" id="ks-av">${fotoVal ? `<img src="${esc(fotoVal)}" alt="Kepala Sekolah">` : esc(initials(kepsek.nama || 'KS'))}</div>
+          <div class="photo-picker-body">
+            <div class="photo-picker-title">Foto Kepala Sekolah</div>
+            <div class="photo-picker-actions">
+              <label class="btn sm" for="ks-foto">${icon('camera', 15)} Pilih Foto</label>
+              <input type="file" id="ks-foto" accept="image/jpeg,image/png,image/webp" hidden>
+              <button type="button" class="btn sm ghost-danger" id="ks-foto-del" ${fotoVal ? '' : 'hidden'}>${icon('trash', 14)} Hapus</button>
+            </div>
+            <small class="muted" id="ks-foto-info">Opsional. JPG, PNG, atau WebP (dikompres otomatis 256&times;256 px).</small>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label class="field full"><span>Nama Lengkap &amp; Gelar <b class="req">*</b></span>
+            <input name="nama" value="${esc(kepsek.nama)}" maxlength="120" placeholder="Contoh: Drs. Ahmad Suryadi, M.Pd." required></label>
+          <label class="field"><span>NIP</span>
+            <input name="nip" value="${esc(kepsek.nip)}" maxlength="35" placeholder="Contoh: 19720514 199802 1 002"></label>
+          <label class="field"><span>Pangkat / Golongan</span>
+            <input name="pangkat" value="${esc(kepsek.pangkat)}" maxlength="80" placeholder="Contoh: Pembina Tk. I, IV/b"></label>
+          <label class="field full"><span>Periode Menjabat / Keterangan</span>
+            <input name="periode" value="${esc(kepsek.periode)}" maxlength="50" placeholder="Contoh: 2024 - Sekarang"></label>
+        </div>
+        <div class="form-error" id="ferr" hidden></div>
+        <div class="form-actions">
+          <button type="button" class="btn" data-close2>Batal</button>
+          <button class="btn primary" type="submit">Simpan Kepala Sekolah</button>
+        </div>
+      </form>`
+    });
+
+    const f = m.el.querySelector('#f-ks'), err = m.el.querySelector('#ferr');
+    const avPrev = m.el.querySelector('#ks-av');
+    const fotoIn = m.el.querySelector('#ks-foto');
+    const fotoDel = m.el.querySelector('#ks-foto-del');
+    const fotoInfo = m.el.querySelector('#ks-foto-info');
+
+    const refreshPreview = () => {
+      const nm = f.elements.nama.value.trim() || kepsek.nama || 'KS';
+      avPrev.classList.toggle('has-photo', !!fotoVal);
+      avPrev.innerHTML = fotoVal ? `<img src="${esc(fotoVal)}" alt="${esc(nm)}">` : esc(initials(nm));
+      fotoDel.hidden = !fotoVal;
+    };
+
+    f.elements.nama.addEventListener('input', () => { if (!fotoVal) refreshPreview(); });
+
+    fotoIn.addEventListener('change', async () => {
+      const file = fotoIn.files[0];
+      fotoIn.value = '';
+      if (!file) return;
+      err.hidden = true;
+      const origSize = file.size;
+      fotoInfo.textContent = 'Mengompres foto...';
+      try {
+        const res = await compressAvatar(file);
+        fotoVal = res.dataUrl;
+        fotoChanged = true;
+        refreshPreview();
+        fotoInfo.textContent = origSize > res.bytes
+          ? `Siap disimpan (${fmtSize(origSize)} dikompres menjadi ${fmtSize(res.bytes)})`
+          : `Siap disimpan (${fmtSize(res.bytes)})`;
+      } catch (e) {
+        fotoInfo.textContent = 'Opsional. JPG, PNG, atau WebP (dikompres otomatis 256×256 px).';
+        err.textContent = e.message;
+        err.hidden = false;
+      }
+    });
+
+    fotoDel.addEventListener('click', () => {
+      fotoVal = '';
+      fotoChanged = true;
+      refreshPreview();
+      fotoInfo.textContent = 'Foto akan dihapus saat disimpan.';
+    });
+
+    m.el.querySelector('[data-close2]').onclick = m.close;
+    f.addEventListener('submit', async (ev) => {
+      ev.preventDefault(); err.hidden = true;
+      const nama = f.elements.nama.value.trim();
+      if (!nama) { err.textContent = 'Nama Kepala Sekolah wajib diisi.'; err.hidden = false; return; }
+      const btn = f.querySelector('button[type=submit]');
+      setBusy(btn, true, 'Menyimpan...');
+      try {
+        const payload = {
+          nama,
+          nip: f.elements.nip.value.trim(),
+          pangkat: f.elements.pangkat.value.trim(),
+          periode: f.elements.periode.value.trim()
+        };
+        if (fotoChanged) payload.foto = fotoVal;
+        kepsek = await Api.call('settings.updateKepsek', payload);
+        drawKepsek();
+        m.close();
+        toast('Data Kepala Sekolah berhasil disimpan.', 'success');
+      } catch (e) {
+        err.textContent = e.message; err.hidden = false; setBusy(btn, false);
+      }
+    });
+  }
 
   function draw() {
     const q = qIn.value.trim().toLowerCase();
@@ -660,6 +845,7 @@ async function renderUsers(view, user) {
   }
 
   view.querySelector('#btn-add').onclick = () => form(null);
+  loadKepsek();
   await load();
 }
 
