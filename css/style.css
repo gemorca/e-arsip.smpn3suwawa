@@ -259,3 +259,5 @@ td.actions { white-space: nowrap; }
 .form-actions.between { justify-content: space-between; align-items: center; flex-wrap: wrap; }
 .btn.ghost-link { border-color: transparent; color: var(--primary); }
 @media (max-width: 720px) { .btn.ghost { display: none; } }
+.viewer.mobile-pdf { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; padding: 24px; }
+.viewer.mobile-pdf .btn { text-decoration: none; }

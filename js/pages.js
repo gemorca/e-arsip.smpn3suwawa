@@ -250,13 +250,16 @@ async function renderResource(view, user, key) {
       const f = await Api.call(key + (office ? '.preview' : '.download'), { id: item.id });
       const isImg = /^image\//.test(f.mime);
       const url = URL.createObjectURL(base64ToBlob(f.base64, f.mime));
+      const mobile = window.matchMedia('(max-width: 720px)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
       const content = isImg
         ? `<div class="viewer img"><img src="${url}" alt="${esc(item.file_name)}"></div>`
-        : `<iframe class="viewer" src="${url}" title="${esc(item.file_name)}"></iframe>`;
+        : mobile
+          ? `<div class="viewer mobile-pdf"><p>Di HP, dokumen paling nyaman dibuka di tab baru agar bisa di-zoom dan di-scroll.</p><a class="btn primary" href="${url}" target="_blank" rel="noopener">Buka di tab baru</a></div>`
+          : `<iframe class="viewer" src="${url}" title="${esc(item.file_name)}"></iframe>`;
       const m = modal({
         title: item.file_name, xl: true,
         body: content + `<div class="form-actions"><button class="btn" data-dl2>${icon('download')} Unduh</button><button class="btn primary" data-no>Tutup</button></div>`,
-        onClose: () => URL.revokeObjectURL(url)
+        onClose: () => setTimeout(() => URL.revokeObjectURL(url), mobile ? 120000 : 0)
       });
       m.el.querySelector('[data-no]').onclick = m.close;
       m.el.querySelector('[data-dl2]').onclick = async (ev) => {
