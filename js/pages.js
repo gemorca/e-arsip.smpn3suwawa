@@ -470,7 +470,7 @@ async function openProfile() {
   const row = (k, v) => `<div class="kv"><dt>${esc(k)}</dt><dd>${v}</dd></div>`;
   const m = modal({
     title: 'Profil Saya',
-    body: `<div class="profile-head"><div class="avatar xl">${esc((me.nama || '?').charAt(0).toUpperCase())}</div>
+    body: `<div class="profile-head"><div class="avatar xl">${esc(initials(me.nama))}</div>
         <div><strong>${esc(me.nama)}</strong><div class="muted">${me.role === 'admin' ? 'Admin' : 'Guru / Pihak Sekolah'}</div></div></div>
       <dl class="kvs">
         ${row('Nama Lengkap', esc(me.nama))}

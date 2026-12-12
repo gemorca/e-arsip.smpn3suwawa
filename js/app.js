@@ -21,6 +21,17 @@ function showLogin() {
   $('#login-user').focus();
 }
 
+function initials(nama) {
+  const w = String(nama || '?').trim().split(/\s+/);
+  return ((w[0] || '?').charAt(0) + (w[1] ? w[1].charAt(0) : '')).toUpperCase();
+}
+
+function renderUserPill(user) {
+  $('#user-avatar').textContent = initials(user.nama);
+  $('#pill-name').textContent = user.nama;
+  $('#pill-sub').textContent = user.nip ? 'NIP: ' + user.nip : (user.role === 'admin' ? 'Admin' : 'Guru / Pihak Sekolah');
+}
+
 function toggleMenu(open) {
   $('#user-dropdown').hidden = !open;
   $('#btn-user').setAttribute('aria-expanded', String(open));
@@ -31,7 +42,7 @@ function applyUser(user) {
   currentUser = user;
   Api.setUser(user);
   $('#user-name').textContent = user.nama;
-  $('#user-avatar').textContent = (user.nama || '?').trim().charAt(0).toUpperCase();
+  renderUserPill(user);
 }
 
 function showApp(user) {
@@ -42,7 +53,7 @@ function showApp(user) {
     .map((n) => `<a href="#/${n.key}" data-nav="${n.key}">${UI.icon(n.icon, 20)}<span>${n.label}</span></a>`).join('');
   $('#user-name').textContent = user.nama;
   $('#user-role').textContent = user.role === 'admin' ? 'Admin' : 'Guru / Pihak Sekolah';
-  $('#user-avatar').textContent = (user.nama || '?').trim().charAt(0).toUpperCase();
+  renderUserPill(user);
   if (!location.hash || location.hash === '#/') location.hash = '#/dashboard';
   route();
 }
