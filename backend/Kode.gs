@@ -453,7 +453,9 @@ var Auth = {
     if (!nama || nama.length > 100) throw new AppError('VALIDATION', 'Nama wajib diisi (maks 100 karakter).');
     var nip = str_(data.nip);
     if (nip.length > 30) throw new AppError('VALIDATION', 'NIP maksimal 30 karakter.');
-    var updated = Db.update('Users', user.id, { nama: nama, nip: nip });
+    var patch = { nama: nama, nip: nip };
+    if (data.username !== undefined) patch.username = Users.checkUsername_(data.username, user.id);
+    var updated = Db.update('Users', user.id, patch);
     Audit.log(user, 'ubah_profil', 'Users', user.id);
     return Auth.publicUser(updated);
   },
@@ -480,15 +482,22 @@ var Users = {
     return Db.all('Users').map(Auth.publicUser);
   },
 
+  checkUsername_: function (username, excludeId) {
+    var u = str_(username).toLowerCase();
+    if (!/^[a-z0-9._-]{3,30}$/.test(u)) throw new AppError('VALIDATION', 'Username 3-30 karakter: huruf kecil, angka, titik, strip, underscore.');
+    if (Db.all('Users').some(function (x) { return x.username === u && x.id !== excludeId; })) {
+      throw new AppError('VALIDATION', 'Username sudah dipakai.');
+    }
+    return u;
+  },
+
   create: function (admin, data) {
-    var username = str_(data.username).toLowerCase();
-    if (!/^[a-z0-9._-]{3,30}$/.test(username)) throw new AppError('VALIDATION', 'Username 3-30 karakter: huruf kecil, angka, titik, strip, underscore.');
+    var username = Users.checkUsername_(data.username, '');
     var nama = str_(data.nama);
     if (!nama || nama.length > 100) throw new AppError('VALIDATION', 'Nama wajib diisi (maks 100 karakter).');
     var role = str_(data.role);
     if ([ROLES.ADMIN, ROLES.GURU].indexOf(role) < 0) throw new AppError('VALIDATION', 'Role harus admin atau guru.');
     Auth.checkPasswordPolicy(String(data.password || ''));
-    if (Db.all('Users').some(function (u) { return u.username === username; })) throw new AppError('VALIDATION', 'Username sudah dipakai.');
 
     var salt = Auth.newSalt();
     var user = {
@@ -509,6 +518,7 @@ var Users = {
       if (!nama || nama.length > 100) throw new AppError('VALIDATION', 'Nama wajib diisi (maks 100 karakter).');
       patch.nama = nama;
     }
+    if (data.username !== undefined) patch.username = Users.checkUsername_(data.username, target.id);
     if (data.nip !== undefined) patch.nip = str_(data.nip).substring(0, 30);
     if (data.role !== undefined) {
       if ([ROLES.ADMIN, ROLES.GURU].indexOf(data.role) < 0) throw new AppError('VALIDATION', 'Role harus admin atau guru.');

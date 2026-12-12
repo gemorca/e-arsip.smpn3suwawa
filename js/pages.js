@@ -388,7 +388,7 @@ async function renderUsers(view, user) {
       title: editing ? 'Ubah Pengguna' : 'Tambah Pengguna',
       body: `<form id="f" novalidate><div class="form-grid">
         <label class="field full"><span>Nama Lengkap <b class="req">*</b></span><input name="nama" value="${esc(editing ? u.nama : '')}" required></label>
-        <label class="field"><span>Username <b class="req">*</b></span><input name="username" value="${esc(editing ? u.username : '')}" ${editing ? 'disabled' : ''} autocomplete="off" required></label>
+        <label class="field"><span>Username <b class="req">*</b></span><input name="username" value="${esc(editing ? u.username : '')}" autocomplete="off" required></label>
         <label class="field"><span>NIP</span><input name="nip" value="${esc(editing ? u.nip : '')}"></label>
         <label class="field"><span>Role <b class="req">*</b></span><select name="role" ${self ? 'disabled' : ''}>
           <option value="guru" ${editing && u.role === 'guru' ? 'selected' : ''}>Guru / Pihak Sekolah</option>
@@ -408,9 +408,10 @@ async function renderUsers(view, user) {
       setBusy(btn, true, 'Menyimpan...');
       try {
         if (editing) {
-          const data = { id: u.id, nama: g('nama'), nip: g('nip') };
+          const data = { id: u.id, nama: g('nama'), username: g('username'), nip: g('nip') };
           if (!self) { data.role = g('role'); data.aktif = g('aktif') === '1'; }
-          await Api.call('users.update', data);
+          const updated = await Api.call('users.update', data);
+          if (self) applyUser(updated);
         } else {
           await Api.call('users.create', { nama: g('nama'), username: g('username'), nip: g('nip'), role: g('role'), password: f.elements.password.value });
         }
@@ -496,7 +497,7 @@ function openEditProfile(me) {
     body: `<form id="f" novalidate>
       <label class="field"><span>Nama Lengkap <b class="req">*</b></span><input name="nama" value="${esc(me.nama)}" maxlength="100" required></label>
       <label class="field"><span>NIP</span><input name="nip" value="${esc(me.nip)}" maxlength="30"></label>
-      <label class="field"><span>Username</span><input value="${esc(me.username)}" disabled><small class="muted">Username dan role hanya dapat diubah oleh admin.</small></label>
+      <label class="field"><span>Username <b class="req">*</b></span><input name="username" value="${esc(me.username)}" autocomplete="off" required><small class="muted">Role hanya dapat diubah oleh admin.</small></label>
       <div class="form-error" id="ferr" hidden></div>
       <div class="form-actions between"><button type="button" class="btn ghost-link" data-pass>${icon('key')} Ganti Password</button>
         <span><button type="button" class="btn" data-close2>Batal</button> <button class="btn primary" type="submit">Simpan</button></span></div></form>`
@@ -507,10 +508,12 @@ function openEditProfile(me) {
   f.addEventListener('submit', async (ev) => {
     ev.preventDefault(); err.hidden = true;
     const nama = f.elements.nama.value.trim();
+    const username = f.elements.username.value.trim().toLowerCase();
     if (!nama) { err.textContent = 'Nama wajib diisi.'; err.hidden = false; return; }
+    if (!username) { err.textContent = 'Username wajib diisi.'; err.hidden = false; return; }
     const btn = f.querySelector('button[type=submit]'); setBusy(btn, true, 'Menyimpan...');
     try {
-      const u = await Api.call('auth.updateProfile', { nama, nip: f.elements.nip.value.trim() });
+      const u = await Api.call('auth.updateProfile', { nama, username, nip: f.elements.nip.value.trim() });
       applyUser(u);
       m.close(); toast('Profil diperbarui.', 'success'); openProfile();
     } catch (e) { err.textContent = e.message; err.hidden = false; setBusy(btn, false); }
