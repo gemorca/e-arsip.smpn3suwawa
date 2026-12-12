@@ -16,9 +16,24 @@ const Api = (() => {
     return null;
   };
   const save = (s) => localStorage.setItem(KEY, JSON.stringify(s));
-  const clear = () => localStorage.removeItem(KEY);
+  const clear = () => { localStorage.removeItem(KEY); cache.clear(); };
+
+  const cache = new Map();
+  const cKey = (action, data) => action + ':' + JSON.stringify(data || {});
+  const peek = (action, data) => cache.has(cKey(action, data));
+  const clearCache = () => cache.clear();
+
+  function invalidate(action) {
+    const [res, act] = action.split('.');
+    if (!['create', 'update', 'delete', 'resetPassword'].includes(act)) return;
+    for (const k of cache.keys()) {
+      if (k.startsWith(res + '.') || k.startsWith('dashboard.')) cache.delete(k);
+    }
+  }
 
   async function call(action, data = {}, opts = {}) {
+    const k = cKey(action, data);
+    if (opts.cache && cache.has(k)) return cache.get(k);
     const auth = opts.auth !== false;
     const url = window.APP_CONFIG.API_URL;
     if (!url) throw new ApiError('CONFIG', 'API_URL belum diisi di js/config.js');
@@ -42,7 +57,33 @@ const Api = (() => {
       }
       throw new ApiError(json.error.code, json.error.message);
     }
+    invalidate(action);
+    if (opts.cache) cache.set(k, json.data);
     return json.data;
+  }
+
+  /** Muat data awal ke cache saat splash screen agar navigasi terasa 0ms. */
+  async function preload(user, onProgress) {
+    const defList = { q: '', page: 1, pageSize: 10, filters: {} };
+    const tasks = [
+      ['dashboard.summary', {}, 'Memuat ringkasan dashboard...'],
+      ['modul.list', defList, 'Memuat Arsip Modul...'],
+      ['modul.options', {}, 'Menyiapkan filter Modul...'],
+      ['nilai.list', defList, 'Memuat Arsip Nilai...'],
+      ['nilai.options', {}, 'Menyiapkan filter Nilai...'],
+      ['suratmasuk.list', defList, 'Memuat Surat Masuk...'],
+      ['suratmasuk.options', {}, 'Menyiapkan filter Surat Masuk...'],
+      ['suratkeluar.list', defList, 'Memuat Surat Keluar...'],
+      ['suratkeluar.options', {}, 'Menyiapkan filter Surat Keluar...']
+    ];
+    if (user && user.role === 'admin') tasks.push(['users.list', {}, 'Memuat data pengguna...']);
+    let done = 0;
+    await Promise.allSettled(tasks.map(([act, d, label]) =>
+      call(act, d, { cache: true }).catch(() => null).finally(() => {
+        done++;
+        if (onProgress) onProgress(done, tasks.length, label);
+      })
+    ));
   }
 
   async function login(username, password) {
@@ -56,5 +97,5 @@ const Api = (() => {
     clear();
   }
 
-  return { call, login, logout, session, clear, user: () => (session() || {}).user, setUser: (u) => { const s = session(); if (s) { s.user = u; save(s); } } };
+  return { call, login, logout, session, clear, peek, clearCache, preload, user: () => (session() || {}).user, setUser: (u) => { const s = session(); if (s) { s.user = u; save(s); } } };
 })();

@@ -57,12 +57,12 @@ const UI = (() => {
     return { el: ov, close };
   }
 
-  function confirmBox(message, okText = 'Hapus') {
+  function confirmBox(message, okText = 'Hapus', noText = 'Batal') {
     return new Promise((resolve) => {
       const m = modal({
         title: 'Konfirmasi',
         body: `<p>${esc(message)}</p><div class="form-actions">
-          <button class="btn" data-no>Batal</button><button class="btn danger" data-yes>${esc(okText)}</button></div>`
+          <button class="btn" data-no>${esc(noText)}</button><button class="btn danger" data-yes>${esc(okText)}</button></div>`
       });
       m.el.querySelector('[data-no]').onclick = () => { m.close(); resolve(false); };
       m.el.querySelector('[data-close]').addEventListener('click', () => resolve(false));

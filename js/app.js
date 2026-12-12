@@ -15,10 +15,34 @@ let navToken = 0;
 
 function showLogin() {
   currentUser = null;
+  $('#splash').hidden = true;
   $('#app').hidden = true;
   $('#login').hidden = false;
   $('#login-form').reset();
   $('#login-user').focus();
+}
+
+async function runSplash(user) {
+  const sp = $('#splash');
+  const bar = $('#splash-bar');
+  const st = $('#splash-status');
+  sp.classList.remove('out');
+  bar.style.width = '8%';
+  st.textContent = 'Menyiapkan data arsip...';
+  $('#login').hidden = true;
+  sp.hidden = false;
+
+  await Api.preload(user, (done, total, label) => {
+    bar.style.width = Math.round((done / total) * 100) + '%';
+    st.textContent = label;
+  });
+
+  bar.style.width = '100%';
+  st.textContent = 'Siap!';
+  await new Promise((r) => setTimeout(r, 220));
+  sp.classList.add('out');
+  showApp(user);
+  setTimeout(() => { sp.hidden = true; sp.classList.remove('out'); }, 320);
 }
 
 function initials(nama) {
@@ -70,7 +94,11 @@ async function route() {
 
   const view = $('#view');
   const token = ++navToken;
-  view.innerHTML = key === 'dashboard' ? UI.sk.dashboard() : UI.sk.page();
+  const defList = { q: '', page: 1, pageSize: 10, filters: {} };
+  const hasCache = key === 'dashboard' ? Api.peek('dashboard.summary')
+    : key === 'users' ? Api.peek('users.list')
+    : Api.peek(key + '.list', defList);
+  if (!hasCache) view.innerHTML = key === 'dashboard' ? UI.sk.dashboard() : UI.sk.page();
   try {
     if (key === 'dashboard') await renderDashboard(view, currentUser);
     else if (key === 'users') await renderUsers(view, currentUser);
@@ -83,6 +111,8 @@ async function route() {
 }
 
 async function doLogout() {
+  toggleMenu(false);
+  if (!(await UI.confirmBox('Apakah Anda yakin ingin keluar dari aplikasi?', 'Ya, Keluar', 'Tidak'))) return;
   await Api.logout();
   location.hash = '';
   showLogin();
@@ -111,7 +141,7 @@ document.addEventListener('DOMContentLoaded', () => {
     UI.setBusy(btn, true, 'Masuk...');
     try {
       const user = await Api.login($('#login-user').value, $('#login-pass').value);
-      showApp(user);
+      await runSplash(user);
     } catch (ex) {
       err.textContent = ex.message; err.hidden = false;
     }

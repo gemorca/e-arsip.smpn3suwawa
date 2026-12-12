@@ -109,9 +109,11 @@ const RESOURCES = {
 const CHART_KEYS = [['modul', 'Modul'], ['nilai', 'Nilai'], ['suratmasuk', 'Surat Masuk'], ['suratkeluar', 'Surat Keluar']];
 
 async function renderDashboard(view, user) {
-  view.innerHTML = `<div class="page-head"><div><h1>Dashboard</h1><p class="muted">Selamat datang, ${esc(user.nama)}.</p></div></div>
-    ${UI.sk.stats(6)}`;
-  const d = await Api.call('dashboard.summary');
+  if (!Api.peek('dashboard.summary')) {
+    view.innerHTML = `<div class="page-head"><div><h1>Dashboard</h1><p class="muted">Selamat datang, ${esc(user.nama)}.</p></div></div>
+      ${UI.sk.stats(6)}`;
+  }
+  const d = await Api.call('dashboard.summary', {}, { cache: true });
   const c = d.counts;
 
   const stat = (key, label, ic, val, sub) => `<a class="stat" href="${key ? '#/' + key : '#/dashboard'}">
@@ -167,7 +169,7 @@ async function renderResource(view, user, key) {
         <div class="search">${icon('search')}<input type="search" id="q" placeholder="Cari..." autocomplete="off"></div>
         <div class="filters" id="filters"></div>
       </div>
-      <div id="table-wrap">${UI.sk.table(6, 6)}</div>
+      <div id="table-wrap">${Api.peek(key + '.list', state) ? '' : UI.sk.table(6, 6)}</div>
       <div class="pager" id="pager"></div>
     </section>`;
 
@@ -176,7 +178,7 @@ async function renderResource(view, user, key) {
 
   async function loadFilters() {
     try {
-      const opts = await Api.call(key + '.options');
+      const opts = await Api.call(key + '.options', {}, { cache: true });
       view.querySelector('#filters').innerHTML = def.filters.map(([f, label]) => {
         const o = opts[f] || [];
         return `<select data-filter="${f}" aria-label="${esc(label)}"><option value="">${esc(label)}: Semua</option>${o.map((v) => `<option>${esc(v)}</option>`).join('')}</select>`;
@@ -188,9 +190,10 @@ async function renderResource(view, user, key) {
   }
 
   async function load() {
-    wrap.classList.add('dim');
+    const cached = Api.peek(key + '.list', state);
+    if (!cached) wrap.classList.add('dim');
     try {
-      const r = await Api.call(key + '.list', state);
+      const r = await Api.call(key + '.list', state, { cache: true });
       renderTable(r);
     } catch (e) {
       wrap.innerHTML = `<div class="empty">${esc(e.message)}</div>`; pager.innerHTML = '';
@@ -357,11 +360,11 @@ async function renderResource(view, user, key) {
 async function renderUsers(view, user) {
   view.innerHTML = `<div class="page-head"><div><h1>Pengguna</h1><p class="muted">Kelola akun admin dan guru.</p></div>
     <button class="btn primary" id="btn-add">${icon('plus')} Tambah Pengguna</button></div>
-    <section class="card"><div id="table-wrap">${UI.sk.table(6, 6)}</div></section>`;
+    <section class="card"><div id="table-wrap">${Api.peek('users.list') ? '' : UI.sk.table(6, 6)}</div></section>`;
   const wrap = view.querySelector('#table-wrap');
 
   async function load() {
-    const list = await Api.call('users.list');
+    const list = await Api.call('users.list', {}, { cache: true });
     const byId = Object.fromEntries(list.map((u) => [u.id, u]));
     wrap.innerHTML = `<div class="table-scroll"><table><thead><tr><th>Nama</th><th>Username</th><th>NIP</th><th>Role</th><th>Status</th><th class="right">Aksi</th></tr></thead><tbody>
       ${list.map((u) => `<tr><td><strong>${esc(u.nama)}</strong></td><td>${esc(u.username)}</td><td>${esc(u.nip || '-')}</td>
