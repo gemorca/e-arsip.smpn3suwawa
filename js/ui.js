@@ -147,7 +147,7 @@ const UI = (() => {
     ov.className = 'overlay busy-ov';
     ov.setAttribute('role', 'alert');
     ov.setAttribute('aria-busy', 'true');
-    ov.innerHTML = `<div class="busy-box"><span class="spinner big"></span><p></p><div class="busy-bar"><i></i></div></div>`;
+    ov.innerHTML = `<div class="busy-box"><span class="spinner big"></span><p></p></div>`;
     ov.querySelector('p').textContent = text || 'Memproses...';
     document.body.appendChild(ov);
     document.body.classList.add('no-scroll');
