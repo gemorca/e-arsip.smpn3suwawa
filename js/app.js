@@ -11,6 +11,13 @@ const $ = (s) => document.querySelector(s);
 let currentUser = null;
 let navToken = 0;
 
+function setPassToggle(btn, show) {
+  if (!btn) return;
+  btn.innerHTML = UI.icon(show ? 'eyeOff' : 'eye', 18);
+  btn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+  btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+}
+
 function showLogin() {
   currentUser = null;
   $('#splash').hidden = true;
@@ -18,9 +25,8 @@ function showLogin() {
   $('#login').hidden = false;
   $('#login-form').reset();
   const passIn = $('#login-pass');
-  const toggleBtn = $('#toggle-pass');
   if (passIn) passIn.type = 'password';
-  if (toggleBtn) toggleBtn.textContent = 'Tampilkan';
+  setPassToggle($('#toggle-pass'), false);
   $('#login-user').focus();
 }
 
@@ -193,7 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const i = $('#login-pass');
     const show = i.type === 'password';
     i.type = show ? 'text' : 'password';
-    e.currentTarget.textContent = show ? 'Sembunyikan' : 'Tampilkan';
+    setPassToggle(e.currentTarget, show);
   });
   $('#btn-logout').addEventListener('click', doLogout);
   $('#btn-profile').addEventListener('click', () => { toggleMenu(false); openProfile(); });
