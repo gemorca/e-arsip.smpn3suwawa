@@ -46,6 +46,8 @@ const UI = (() => {
     setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, 3800);
   }
 
+  const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   function modal({ title, body, wide, xl, onClose }) {
     const ov = document.createElement('div');
     ov.className = 'overlay';
@@ -55,9 +57,12 @@ const UI = (() => {
     document.body.appendChild(ov);
     document.body.classList.add('no-scroll');
     let closed = false;
+    const syncScroll = () => {
+      if (!document.querySelector('.overlay:not(.closing)')) document.body.classList.remove('no-scroll');
+    };
     const onKey = (e) => {
       if (e.key === 'Escape') {
-        const all = document.querySelectorAll('.overlay:not(.busy-ov)');
+        const all = document.querySelectorAll('.overlay:not(.busy-ov):not(.closing)');
         if (all[all.length - 1] === ov) close();
       }
     };
@@ -65,9 +70,15 @@ const UI = (() => {
       if (closed) return;
       closed = true;
       document.removeEventListener('keydown', onKey);
-      ov.remove();
       if (onClose) onClose();
-      if (!document.querySelector('.overlay')) document.body.classList.remove('no-scroll');
+      if (reducedMotion()) {
+        ov.remove();
+        syncScroll();
+      } else {
+        ov.classList.add('closing');
+        syncScroll();
+        setTimeout(() => { ov.remove(); syncScroll(); }, 165);
+      }
     };
     document.addEventListener('keydown', onKey);
     ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(); });
@@ -234,11 +245,45 @@ const UI = (() => {
     ov.querySelector('p').textContent = text || 'Memproses...';
     document.body.appendChild(ov);
     document.body.classList.add('no-scroll');
+    const syncScroll = () => {
+      if (!document.querySelector('.overlay:not(.closing)')) document.body.classList.remove('no-scroll');
+    };
     return {
       setText: (t) => { ov.querySelector('p').textContent = t; },
-      close: () => { ov.remove(); if (!document.querySelector('.overlay')) document.body.classList.remove('no-scroll'); }
+      close: () => {
+        if (ov.classList.contains('closing')) return;
+        if (reducedMotion()) {
+          ov.remove();
+          syncScroll();
+        } else {
+          ov.classList.add('closing');
+          syncScroll();
+          setTimeout(() => { ov.remove(); syncScroll(); }, 165);
+        }
+      }
     };
   }
 
-  return { loading, esc, icon, toast, modal, confirmBox, fmtDate, fmtDateTime, fmtSize, fmtMonth, fileToBase64, compressAvatar, base64ToBlob, saveBase64, setBusy, debounce, sk };
+  function animateStats(root) {
+    if (!root || reducedMotion()) return;
+    root.querySelectorAll('.stat-num[data-count], .stat-num[data-bytes]').forEach((el) => {
+      const isBytes = el.hasAttribute('data-bytes');
+      const target = Number(isBytes ? el.dataset.bytes : el.dataset.count) || 0;
+      if (target <= 0) return;
+      const dur = 620;
+      const t0 = performance.now();
+      const tick = (now) => {
+        if (!el.isConnected) return;
+        const p = Math.min(1, (now - t0) / dur);
+        const eased = 1 - Math.pow(1 - p, 4);
+        const cur = Math.round(target * eased);
+        el.textContent = isBytes ? fmtSize(cur) : cur.toLocaleString('id-ID');
+        if (p < 1) requestAnimationFrame(tick);
+      };
+      el.textContent = isBytes ? '0 B' : '0';
+      requestAnimationFrame(tick);
+    });
+  }
+
+  return { loading, animateStats, esc, icon, toast, modal, confirmBox, fmtDate, fmtDateTime, fmtSize, fmtMonth, fileToBase64, compressAvatar, base64ToBlob, saveBase64, setBusy, debounce, sk };
 })();

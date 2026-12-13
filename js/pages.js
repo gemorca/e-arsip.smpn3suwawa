@@ -140,10 +140,10 @@ async function renderDashboard(view, user) {
   const c = d.counts;
   const isAdmin = user.role === 'admin';
 
-  const stat = (key, label, ic, val, sub) => `<a class="stat" href="${key ? '#/' + key : '#/dashboard'}">
+  const stat = (key, label, ic, val, sub, attr = '') => `<a class="stat" href="${key ? '#/' + key : '#/dashboard'}">
       <div class="stat-ic c-${key || 'storage'}">${icon(ic, 22)}</div>
       <div class="stat-body">
-        <div class="stat-num">${val}</div>
+        <div class="stat-num"${attr ? ' ' + attr : ''}>${val}</div>
         <div class="stat-label">${esc(label)}</div>
         ${sub ? `<div class="stat-sub">${esc(sub)}</div>` : ''}
       </div></a>`;
@@ -152,7 +152,7 @@ async function renderDashboard(view, user) {
   const chart = d.per_bulan.map((m) => {
     const total = CHART_KEYS.reduce((s, [k]) => s + m[k], 0);
     const segs = CHART_KEYS.map(([k, l]) => m[k] ? `<div class="seg c-${k}" style="height:${(m[k] / max) * 100}%" title="${l}: ${m[k]}"></div>` : '').join('');
-    return `<div class="bar-col"><div class="bar-total">${total || ''}</div><div class="bar-track">${segs}</div><div class="bar-label">${fmtMonth(m.bulan)}</div></div>`;
+    return `<div class="bar-col"><div class="bar-total">${total || ''}</div><div class="bar-track"><div class="bar-fill">${segs}</div></div><div class="bar-label">${fmtMonth(m.bulan)}</div></div>`;
   }).join('');
   const legend = CHART_KEYS.map(([k, l]) => `<span class="legend"><i class="c-${k}"></i>${l}</span>`).join('');
 
@@ -229,12 +229,12 @@ async function renderDashboard(view, user) {
     ${kepsekBar}
 
     <div class="stats">
-      ${stat('modul', 'Arsip Modul', 'book', c.modul)}
-      ${stat('nilai', 'Arsip Nilai', 'grade', c.nilai)}
-      ${stat('suratmasuk', 'Surat Masuk', 'inbox', c.suratmasuk)}
-      ${stat('suratkeluar', 'Surat Keluar', 'send', c.suratkeluar)}
-      ${stat('', 'Total Penyimpanan', 'folder', fmtSize(d.storage_bytes))}
-      ${d.users ? stat('users', 'Pengguna Aktif', 'users', d.users.total, `${d.users.admin} admin • ${d.users.guru} guru`) : ''}
+      ${stat('modul', 'Arsip Modul', 'book', (Number(c.modul) || 0).toLocaleString('id-ID'), '', `data-count="${Number(c.modul) || 0}"`)}
+      ${stat('nilai', 'Arsip Nilai', 'grade', (Number(c.nilai) || 0).toLocaleString('id-ID'), '', `data-count="${Number(c.nilai) || 0}"`)}
+      ${stat('suratmasuk', 'Surat Masuk', 'inbox', (Number(c.suratmasuk) || 0).toLocaleString('id-ID'), '', `data-count="${Number(c.suratmasuk) || 0}"`)}
+      ${stat('suratkeluar', 'Surat Keluar', 'send', (Number(c.suratkeluar) || 0).toLocaleString('id-ID'), '', `data-count="${Number(c.suratkeluar) || 0}"`)}
+      ${stat('', 'Total Penyimpanan', 'folder', fmtSize(d.storage_bytes), '', `data-bytes="${Number(d.storage_bytes) || 0}"`)}
+      ${d.users ? stat('users', 'Pengguna Aktif', 'users', (Number(d.users.total) || 0).toLocaleString('id-ID'), `${d.users.admin} admin • ${d.users.guru} guru`, `data-count="${Number(d.users.total) || 0}"`) : ''}
     </div>
 
     <div class="grid-2">
@@ -255,6 +255,7 @@ async function renderDashboard(view, user) {
       </section>
     </div>
     ${adminBox}`;
+  UI.animateStats(view);
 }
 
 async function renderResource(view, user, key) {
@@ -477,15 +478,22 @@ async function renderResource(view, user, key) {
     const fileIn = m.el.querySelector('#file-in');
     const dropTitle = m.el.querySelector('#drop-title');
     const dropSub = m.el.querySelector('#drop-sub');
+    const dropIc = drop.querySelector('.file-drop-ic');
 
     const updateDrop = () => {
       const f = fileIn.files[0];
       if (f) {
         drop.classList.add('has-file');
+        dropIc.innerHTML = icon('check', 20);
+        dropIc.classList.remove('pop-ic');
+        void dropIc.offsetWidth;
+        dropIc.classList.add('pop-ic');
         dropTitle.textContent = f.name;
         dropSub.textContent = `Ukuran berkas: ${fmtSize(f.size)} • Klik untuk mengganti`;
       } else {
         drop.classList.remove('has-file');
+        dropIc.classList.remove('pop-ic');
+        dropIc.innerHTML = icon('upload', 20);
         dropTitle.innerHTML = '<b>Pilih berkas</b> atau seret dokumen ke sini';
         dropSub.textContent = (editing ? 'Berkas saat ini: ' + item.file_name + ' • ' : '') + 'PDF, Word, Excel, PowerPoint, JPG, PNG (Maks. 8 MB)';
       }

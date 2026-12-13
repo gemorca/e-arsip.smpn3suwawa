@@ -22,8 +22,11 @@ function showLogin() {
   currentUser = null;
   $('#splash').hidden = true;
   $('#app').hidden = true;
+  const form = $('#login-form');
+  form.classList.remove('has-entered', 'shake');
+  $('#login-error').hidden = true;
   $('#login').hidden = false;
-  $('#login-form').reset();
+  form.reset();
   const passIn = $('#login-pass');
   if (passIn) passIn.type = 'password';
   setPassToggle($('#toggle-pass'), false);
@@ -81,9 +84,27 @@ function renderUserPill(user) {
   $('#pill-sub').textContent = user.nip ? 'NIP: ' + user.nip : (user.role === 'admin' ? 'Administrator' : 'Guru / Pihak Sekolah');
 }
 
+let ddTimer = null;
 function toggleMenu(open) {
-  $('#user-dropdown').hidden = !open;
-  $('#btn-user').setAttribute('aria-expanded', String(open));
+  const dd = $('#user-dropdown');
+  const btn = $('#btn-user');
+  if (!dd || !btn) return;
+  clearTimeout(ddTimer);
+  btn.setAttribute('aria-expanded', String(open));
+  if (open) {
+    dd.classList.remove('closing');
+    dd.hidden = false;
+  } else if (!dd.hidden && !dd.classList.contains('closing')) {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      dd.hidden = true;
+    } else {
+      dd.classList.add('closing');
+      ddTimer = setTimeout(() => {
+        dd.hidden = true;
+        dd.classList.remove('closing');
+      }, 145);
+    }
+  }
 }
 
 function applyUser(user) {
@@ -155,6 +176,11 @@ async function route() {
     if (token !== navToken || e.code === 'AUTH') return;
     view.innerHTML = `<div class="card"><div class="empty"><div class="empty-ic">${UI.icon('alert', 26)}</div><p>${UI.esc(e.message)}</p><div style="margin-top:12px"><button class="btn primary" onclick="route()">Muat Ulang</button></div></div></div>`;
   }
+  if (token === navToken) {
+    view.classList.remove('page-enter');
+    void view.offsetWidth;
+    view.classList.add('page-enter');
+  }
   window.scrollTo(0, 0);
 }
 
@@ -180,6 +206,9 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   $('#school-name').textContent = APP_CONFIG.SCHOOL;
+  $('#view').addEventListener('animationend', (e) => {
+    if (e.target === e.currentTarget && e.animationName === 'pageIn') e.currentTarget.classList.remove('page-enter');
+  });
 
   $('#login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -191,6 +220,11 @@ document.addEventListener('DOMContentLoaded', () => {
       await runSplash(user);
     } catch (ex) {
       err.textContent = ex.message; err.hidden = false;
+      const card = $('#login-form');
+      card.classList.add('has-entered');
+      card.classList.remove('shake');
+      void card.offsetWidth;
+      card.classList.add('shake');
     }
     UI.setBusy(btn, false);
   });
@@ -205,7 +239,11 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#btn-profile').addEventListener('click', () => { toggleMenu(false); openProfile(); });
   const quickPass = $('#btn-pass-quick');
   if (quickPass) quickPass.addEventListener('click', () => { toggleMenu(false); openChangePassword(); });
-  $('#btn-user').addEventListener('click', (e) => { e.stopPropagation(); toggleMenu($('#user-dropdown').hidden); });
+  $('#btn-user').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const dd = $('#user-dropdown');
+    toggleMenu(dd.hidden || dd.classList.contains('closing'));
+  });
   document.addEventListener('click', (e) => { if (!$('#user-menu').contains(e.target)) toggleMenu(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleMenu(false); });
   $('#btn-menu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
